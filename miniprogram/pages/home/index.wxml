@@ -1,0 +1,80 @@
+<view class="page home-page page-with-fab">
+  <swiper wx:if="{{banners.length}}" class="hero-swiper card" indicator-dots autoplay circular interval="4000" duration="500">
+    <block wx:for="{{banners}}" wx:key="id">
+      <swiper-item>
+        <view class="banner" data-banner="{{item}}" bindtap="onTapBanner">
+          <image wx:if="{{item.imageUrl}}" class="banner-image" src="{{item.imageUrl}}" mode="aspectFill"></image>
+          <view wx:else class="banner-image media-placeholder">
+            <text>赛事焦点</text>
+          </view>
+          <view class="banner-mask">
+            <text class="banner-title">{{item.title}}</text>
+          </view>
+        </view>
+      </swiper-item>
+    </block>
+  </swiper>
+  <view wx:elif="{{!loading}}" class="card empty-panel">
+    <text class="empty-title">首页轮播暂未配置</text>
+    <text class="empty-desc">可以先从后台管理台新增轮播图，或者先浏览下方热点资讯</text>
+  </view>
+
+  <view class="section">
+    <view class="section-head">
+      <text class="section-title">热点快讯</text>
+      <text class="pill">HOT</text>
+    </view>
+    <view class="article-list">
+      <block wx:for="{{hotArticles}}" wx:key="id">
+        <view class="article-card card" data-id="{{item.id}}" bindtap="onTapArticle">
+          <image wx:if="{{item.coverUrl}}" class="article-cover" src="{{item.coverUrl}}" mode="aspectFill"></image>
+          <view wx:else class="article-cover media-placeholder">
+            <text>热点资讯</text>
+          </view>
+          <view class="article-body">
+            <view class="hot-rank-row">
+              <text class="hot-rank-badge">{{item.rankText}}</text>
+              <text class="hot-rank-like">{{item.likeCountText}}</text>
+            </view>
+            <text class="article-title">{{item.title}}</text>
+            <text wx:if="{{item.tagText}}" class="article-tags-line">{{item.tagText}}</text>
+            <view class="article-meta">
+              <text>{{item.authorName || '羽毛球情报站'}}</text>
+              <text>{{item.publishTimeText}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-head">
+      <text class="section-title">最新发布</text>
+      <view class="section-icon-link section-icon-link-compact" bindtap="onTapCategory">
+        <text class="section-icon-link-glyph">⌕</text>
+      </view>
+    </view>
+    <view class="news-stack card">
+      <block wx:for="{{latestArticles}}" wx:key="id">
+        <view class="news-row {{index < latestArticles.length - 1 ? 'with-border' : ''}}" data-id="{{item.id}}" bindtap="onTapArticle">
+          <view class="news-text">
+            <text class="news-title">{{item.title}}</text>
+            <text wx:if="{{item.tagText}}" class="news-tags-line">{{item.tagText}}</text>
+            <text class="news-meta">{{item.sourceName || '资讯中心'}} · {{item.publishTimeText}}</text>
+          </view>
+          <text class="news-arrow">›</text>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <view wx:if="{{!loading && hasLoaded && !latestArticles.length && !hotArticles.length}}" class="card empty-panel">
+    <text class="empty-title">首页还没有内容</text>
+    <text class="empty-desc">下拉刷新试试，或者先去后台导入几条新闻数据</text>
+  </view>
+</view>
+
+<view class="publish-fab" bindtap="openPublish">
+  <text class="publish-fab-icon">+</text>
+</view>

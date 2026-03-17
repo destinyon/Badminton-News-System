@@ -1,0 +1,80 @@
+<view class="page publish-page">
+
+  <view class="card publish-card">
+    <view class="publish-card-head">
+      <view>
+        <text class="section-title">投稿内容</text>
+      </view>
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">标题</text>
+      <input class="form-input" maxlength="40" placeholder="例如：社区俱乐部夜训现场观察" value="{{form.title}}" data-field="title" bindinput="onInputField" />
+    </view>
+
+    <view class="form-item">
+      <view class="tag-head-row">
+        <text class="form-label">标签</text>
+        <text class="helper-text">可多选，最多 8 个</text>
+      </view>
+      <view class="tag-select-grid">
+        <block wx:for="{{tagOptions}}" wx:key="value">
+          <view class="tag-option-chip {{item.selected ? 'tag-option-chip-active' : ''}}" bindtap="onToggleTag" data-tag="{{item.value}}">{{item.value}}</view>
+        </block>
+      </view>
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">分类</text>
+      <picker mode="selector" range="{{categories}}" range-key="name" value="{{categoryIndex}}" bindchange="onPickCategory">
+        <view class="picker-field">{{categories.length && categories[categoryIndex] ? categories[categoryIndex].name : '请选择分类'}}</view>
+      </picker>
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">正文</text>
+      <textarea class="form-textarea form-content" maxlength="5000" placeholder="写下训练见闻、比赛观察或俱乐部故事" value="{{form.contentText}}" data-field="contentText" bindinput="onInputField"></textarea>
+    </view>
+
+    <view class="form-item">
+      <view class="asset-block-head">
+        <view>
+          <text class="form-label">封面</text>
+          <text class="helper-text">仅支持 1 张，建议 5MB 内。当前：{{coverLimitText}}</text>
+        </view>
+      </view>
+      <image wx:if="{{form.coverPreviewUrl}}" class="cover-preview" src="{{form.coverPreviewUrl}}" mode="aspectFill"></image>
+      <view wx:else class="cover-placeholder" bindtap="chooseCoverImage">
+        <text class="cover-placeholder-icon">▣</text>
+        <text>选择一张代表投稿主题的封面图</text>
+      </view>
+      <view class="asset-actions-row">
+        <button wx:if="{{form.coverPreviewUrl}}" class="ghost-btn asset-btn danger-btn" bindtap="clearCoverImage">移除封面</button>
+      </view>
+    </view>
+
+    <view class="form-item">
+      <view class="asset-block-head">
+        <view>
+          <text class="form-label">正文图片/视频</text>
+          <text class="helper-text">图片总量不超过 20MB，最多 9 项。当前：{{submissionImageLimitText}}</text>
+        </view>
+      </view>
+      <view class="draft-media-grid publish-draft-grid">
+        <block wx:for="{{form.mediaItems}}" wx:key="index">
+          <view class="draft-media-item">
+            <image wx:if="{{item.type === 'image'}}" class="draft-media-image" src="{{item.url}}" mode="aspectFill" bindtap="previewDraftImage" data-url="{{item.url}}"></image>
+            <video wx:else class="draft-media-video" src="{{item.url}}" controls object-fit="cover"></video>
+            <text class="draft-media-remove" bindtap="removeMedia" data-index="{{index}}">×</text>
+          </view>
+        </block>
+        <view wx:if="{{form.mediaItems.length < 9}}" class="media-add-tile" bindtap="chooseMediaImages">
+          <text class="media-add-plus">+</text>
+          <text class="media-add-text">继续添加</text>
+        </view>
+      </view>
+    </view>
+
+    <button class="primary-btn submit-btn" loading="{{submitting}}" bindtap="submitForm">发布投稿</button>
+  </view>
+</view>

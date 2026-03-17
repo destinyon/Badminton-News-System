@@ -1,0 +1,34 @@
+<view class="page page-with-fab">
+  <block wx:for="{{list}}" wx:key="articleId">
+    <view class="favorite-card card">
+      <view class="favorite-main" data-id="{{item.articleId}}" bindtap="onTapArticle">
+        <image wx:if="{{item.coverUrl}}" class="favorite-cover" src="{{item.coverUrl}}" mode="aspectFill"></image>
+        <view wx:else class="favorite-cover media-placeholder">
+          <text>收藏资讯</text>
+        </view>
+        <view class="favorite-info">
+          <text class="favorite-title">{{item.title}}</text>
+          <text wx:if="{{item.tagText}}" class="favorite-tags">{{item.tagText}}</text>
+          <text class="favorite-meta">收藏于 {{item.favoritedAtText}}</text>
+        </view>
+      </view>
+      <view class="favorite-actions-row">
+        <button class="favorite-icon-btn favorite-open-btn" size="mini" bindtap="onOpenFavoriteAction" data-id="{{item.articleId}}">⌕</button>
+        <button class="favorite-icon-btn favorite-remove-btn" size="mini" bindtap="onDeleteFavorite" data-id="{{item.articleId}}">☆</button>
+      </view>
+    </view>
+  </block>
+
+  <view wx:if="{{loading && !list.length}}" class="empty">正在加载收藏...</view>
+  <view wx:if="{{!list.length && !loading && hasLoaded}}" class="card empty-panel">
+    <text class="empty-title">你还没有收藏任何新闻</text>
+    <text class="empty-desc">去首页或分类页挑几篇感兴趣的内容加入收藏吧</text>
+  </view>
+  <view wx:if="{{list.length}}" class="load-more">
+    {{loading ? '正在加载更多收藏...' : (finished ? '收藏列表已经到底了' : '上拉加载更多')}}
+  </view>
+</view>
+
+<view class="publish-fab" bindtap="openPublish">
+  <text class="publish-fab-icon">+</text>
+</view>

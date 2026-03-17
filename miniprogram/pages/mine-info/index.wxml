@@ -1,0 +1,56 @@
+<view class="page">
+  <view wx:if="{{profile}}" class="card info-hero">
+    <view class="info-head">
+      <view class="avatar-stack">
+        <image class="info-avatar" src="{{avatarPreviewUrl || 'https://dummyimage.com/160x160/0f766e/ffffff&text=U'}}" mode="aspectFill" bindtap="previewAvatar"></image>
+        <button class="ghost-btn avatar-edit-btn" bindtap="chooseAvatar">更换头像</button>
+      </view>
+      <view class="info-main">
+        <text class="info-name">{{profile.nickname || '微信用户'}}</text>
+        <text class="info-meta">ID {{profile.id}} · {{profile.status === 1 ? '状态正常' : '状态禁用'}}</text>
+        <text class="info-chip">我的信息</text>
+        <text class="info-tip">点击“保存资料”后才会正式生效</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card info-form-card">
+    <view class="section-head">
+      <text class="section-title">基本资料</text>
+      <text class="section-subtitle">修改后会同步到你的公开资料页</text>
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">昵称</text>
+      <input class="form-input" value="{{nicknameInput}}" bindinput="onInputNickname" placeholder="请输入昵称" />
+    </view>
+
+    <view class="info-grid">
+      <view class="form-item compact-item">
+        <text class="form-label">性别</text>
+        <picker mode="selector" range="{{genderOptions}}" value="{{genderIndex}}" bindchange="onPickGender">
+          <view class="picker-field">{{genderOptions[genderIndex]}}</view>
+        </picker>
+      </view>
+      <view class="form-item compact-item">
+        <text class="form-label">年龄</text>
+        <input class="form-input" type="number" value="{{ageInput}}" bindinput="onInputAge" placeholder="例如 22" />
+      </view>
+      <view class="form-item compact-item">
+        <text class="form-label">球龄</text>
+        <input class="form-input" type="number" value="{{playYearsInput}}" bindinput="onInputPlayYears" placeholder="例如 5" />
+      </view>
+      <view class="form-item compact-item">
+        <text class="form-label">籍贯</text>
+        <input class="form-input" value="{{hometownInput}}" bindinput="onInputHometown" placeholder="例如 广东广州" />
+      </view>
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">手机号</text>
+      <input class="form-input" value="{{phoneInput}}" bindinput="onInputPhone" placeholder="请输入手机号" />
+    </view>
+
+    <button class="primary-btn save-btn" loading="{{savingProfile}}" bindtap="saveProfile">保存资料</button>
+  </view>
+</view>

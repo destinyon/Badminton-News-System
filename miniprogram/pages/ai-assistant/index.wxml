@@ -1,0 +1,28 @@
+<view class="page ai-page">
+  <view class="ai-hero card">
+    <view class="ai-hero-row">
+      <view>
+        <text class="ai-hero-title">羽球智能助手</text>
+        <text class="ai-hero-subtitle">深度推理模式</text>
+      </view>
+    </view>
+  </view>
+
+  <scroll-view class="ai-message-panel card" scroll-y="true" scroll-into-view="{{scrollAnchor}}">
+    <block wx:for="{{messages}}" wx:key="id">
+      <view class="ai-message-row {{item.role === 'user' ? 'ai-message-row-user' : 'ai-message-row-assistant'}}">
+        <view class="ai-avatar {{item.role === 'user' ? 'ai-avatar-user' : 'ai-avatar-assistant'}}">{{item.role === 'user' ? '我' : '羽'}}</view>
+        <view class="ai-message-bubble {{item.role === 'user' ? 'ai-message-user' : 'ai-message-assistant'}}">
+          <text class="ai-message-content">{{item.content}}</text>
+        </view>
+      </view>
+    </block>
+    <view wx:if="{{!messages.length}}" class="empty">还没有对话，问点什么吧</view>
+    <view id="ai-scroll-bottom" class="ai-scroll-anchor"></view>
+  </scroll-view>
+
+  <view class="ai-input-card card">
+    <textarea class="form-textarea ai-input" maxlength="400" placeholder="输入你的问题（例如：石宇奇近期战绩）" value="{{inputContent}}" bindinput="onInputContent"></textarea>
+    <button class="primary-btn ai-send-btn" loading="{{sending}}" bindtap="sendMessage">发送</button>
+  </view>
+</view>

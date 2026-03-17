@@ -1,0 +1,51 @@
+<view class="page">
+  <view class="card profile-hero">
+    <view class="profile-hero-top">
+      <image wx:if="{{avatar}}" class="profile-avatar" src="{{avatar}}" mode="aspectFill"></image>
+      <view wx:else class="profile-avatar media-placeholder profile-avatar-placeholder">
+        <text>{{avatarText}}</text>
+      </view>
+      <view class="profile-main">
+        <text class="profile-title">{{name || '匿名用户'}}</text>
+        <text class="profile-subtitle">{{subtitle}}</text>
+        <text class="profile-badge">{{isAuthor ? '作者主页' : '用户主页'}}</text>
+      </view>
+    </view>
+    <view class="profile-stats">
+      <block wx:for="{{stats}}" wx:key="label">
+        <view class="profile-stat-item">
+          <text class="profile-stat-label">{{item.label}}</text>
+          <text class="profile-stat-value">{{item.value}}</text>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <view wx:if="{{isAuthor}}" class="card article-card-panel">
+    <view class="section-head">
+      <text class="section-title">该作者发布的文章</text>
+    </view>
+    <block wx:for="{{articles}}" wx:key="id">
+      <view class="author-article-card {{index < articles.length - 1 ? 'author-article-border' : ''}}" bindtap="goArticle" data-id="{{item.id}}">
+        <image wx:if="{{item.coverUrl}}" class="author-article-cover" src="{{item.coverUrl}}" mode="aspectFill"></image>
+        <view wx:else class="author-article-cover media-placeholder">
+          <text>羽球</text>
+        </view>
+        <view class="author-article-main">
+          <text class="author-article-title">{{item.title}}</text>
+          <text wx:if="{{item.tagText}}" class="author-article-tags">{{item.tagText}}</text>
+          <text class="author-article-meta">{{item.publishTimeText}}</text>
+        </view>
+        <text class="author-article-arrow">›</text>
+      </view>
+    </block>
+    <view wx:if="{{!articles.length && !loading}}" class="empty">该作者暂时没有更多公开文章</view>
+  </view>
+
+  <view wx:if="{{!isAuthor}}" class="card article-card-panel">
+    <view class="section-head">
+      <text class="section-title">公开信息</text>
+    </view>
+    <text class="user-hint">这里展示的是评论区可见资料，包括昵称、头像和基础身份信息。后续如果需要，可以继续补充公开发言历史和互动统计。</text>
+  </view>
+</view>

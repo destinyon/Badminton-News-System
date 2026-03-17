@@ -1,0 +1,55 @@
+<view class="page page-with-fab">
+  <view class="search-bar card">
+    <input class="search-input" placeholder="搜索新闻标题" value="{{keyword}}" bindinput="onInputKeyword" confirm-type="search" bindconfirm="onSearch" />
+    <button class="search-btn" size="mini" bindtap="onSearch">搜索</button>
+  </view>
+
+  <view wx:if="{{tagOptions.length}}" class="filter-tags-row card">
+    <block wx:for="{{tagOptions}}" wx:key="value">
+      <view class="filter-tag-chip {{item.selected ? 'filter-tag-chip-active' : ''}}" data-tag="{{item.value}}" bindtap="onChooseTag">{{item.value}}</view>
+    </block>
+  </view>
+
+  <scroll-view scroll-x class="tabs-scroll" show-scrollbar="false">
+    <view class="tabs-wrap">
+      <view class="tab-item {{activeCategoryId === 0 ? 'tab-item-active' : ''}}" data-id="0" bindtap="onChooseCategory">全部</view>
+      <block wx:for="{{categories}}" wx:key="id">
+        <view class="tab-item {{activeCategoryId === item.id ? 'tab-item-active' : ''}}" data-id="{{item.id}}" bindtap="onChooseCategory">
+          {{item.name}}
+        </view>
+      </block>
+    </view>
+  </scroll-view>
+
+  <view class="list-wrap">
+    <block wx:for="{{records}}" wx:key="id">
+      <view class="news-card card" data-id="{{item.id}}" bindtap="onTapArticle">
+        <image wx:if="{{item.coverUrl}}" class="news-cover" src="{{item.coverUrl}}" mode="aspectFill"></image>
+        <view wx:else class="news-cover media-placeholder">
+          <text>羽球资讯</text>
+        </view>
+        <view class="news-info">
+          <text class="news-title">{{item.title}}</text>
+          <text wx:if="{{item.tagText}}" class="news-tags">{{item.tagText}}</text>
+          <view class="news-bottom">
+            <text>{{item.authorName || '羽球频道'}}</text>
+            <text>{{item.publishTimeText}}</text>
+          </view>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <view wx:if="{{loading && !records.length}}" class="empty">正在加载...</view>
+  <view wx:if="{{!loading && !records.length && hasLoaded}}" class="card empty-panel">
+    <text class="empty-title">当前分类暂无内容</text>
+    <text class="empty-desc">试试切换分类，或者输入关键字搜索更多新闻</text>
+  </view>
+  <view wx:if="{{records.length}}" class="load-more">
+    {{loading ? '加载更多中...' : (finished ? '已经到底了' : '上拉加载更多')}}
+  </view>
+</view>
+
+<view class="publish-fab" bindtap="openPublish">
+  <text class="publish-fab-icon">+</text>
+</view>

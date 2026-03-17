@@ -1,0 +1,110 @@
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 18rpx 20rpx;
+}
+
+.search-input {
+  flex: 1;
+  height: 72rpx;
+  background: #f8fafc;
+  border-radius: 999rpx;
+  padding: 0 24rpx;
+}
+
+.search-btn {
+  min-width: 120rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  border-radius: 999rpx;
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.search-btn::after {
+  border: 0;
+}
+
+.filter-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin-top: 18rpx;
+  padding: 20rpx;
+}
+
+.filter-tag-chip {
+  padding: 10rpx 18rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  color: #475569;
+  font-size: 22rpx;
+}
+
+.filter-tag-chip-active {
+  background: #0f766e;
+  color: #ecfeff;
+}
+
+.tabs-scroll {
+  margin-top: 24rpx;
+  white-space: nowrap;
+}
+
+.tabs-wrap {
+  display: inline-flex;
+  gap: 16rpx;
+  padding-bottom: 8rpx;
+}
+
+.tab-item {
+  padding: 16rpx 28rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  color: #475569;
+}
+
+.tab-item-active {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.list-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+  margin-top: 24rpx;
+}
+
+.news-card {
+  display: flex;
+  overflow: hidden;
+}
+
+.news-cover {
+  width: 200rpx;
+  height: 200rpx;
+  flex-shrink: 0;
+}
+
+.news-info {
+  flex: 1;
+  padding: 24rpx;
+}
+
+.news-tags {
+  display: block;
+  margin-top: 12rpx;
+  color: #0f766e;
+  line-height: 1.7;
+  font-size: 22rpx;
+}
+
+.news-bottom {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 18rpx;
+  font-size: 22rpx;
+  color: #94a3b8;
+}

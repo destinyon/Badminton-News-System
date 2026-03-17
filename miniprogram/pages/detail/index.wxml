@@ -1,0 +1,210 @@
+<view class="page detail-page detail-page-shell" wx:if="{{article}}">
+  <view class="cover-wrap card">
+    <image wx:if="{{article.coverUrl}}" class="cover-image" src="{{article.coverUrl}}" mode="aspectFill"></image>
+    <view wx:else class="cover-image media-placeholder">
+      <text>羽毛球深度报道</text>
+    </view>
+  </view>
+
+  <view class="article-panel card">
+    <text class="article-title">{{article.title}}</text>
+    <view class="author-card" bindtap="goAuthorProfile">
+      <view class="author-avatar-wrap">
+        <image wx:if="{{article.authorAvatar}}" class="author-avatar" src="{{article.authorAvatar}}" mode="aspectFill"></image>
+        <view wx:else class="author-avatar media-placeholder avatar-placeholder">
+          <text>{{article.authorAvatarText}}</text>
+        </view>
+      </view>
+      <view class="author-info">
+        <text class="author-name">{{article.authorName || '羽球资讯'}}</text>
+        <text class="author-source">{{article.sourceName || '羽毛球资讯中心'}}</text>
+      </view>
+      <text class="author-link">›</text>
+    </view>
+    <view class="article-meta-row">
+      <text>{{article.publishTimeText}}</text>
+      <text>阅读 {{article.viewCount || 0}}</text>
+      <text>分享 {{articleShareCount}}</text>
+    </view>
+    <view wx:if="{{article.tagList.length}}" class="article-tags-wrap">
+      <block wx:for="{{article.visibleTagList}}" wx:key="*this">
+        <text class="article-tag"># {{item}}</text>
+      </block>
+      <text wx:if="{{article.hasMoreTags && !articleTagsExpanded}}" class="article-tag article-tag-toggle" bindtap="toggleArticleTags">...</text>
+      <text wx:if="{{article.hasMoreTags && articleTagsExpanded}}" class="article-tag article-tag-toggle" bindtap="toggleArticleTags">收起</text>
+    </view>
+    <view class="article-content">
+      <rich-text nodes="{{article.contentNodes}}"></rich-text>
+    </view>
+  </view>
+
+  <view id="comment-section" class="comment-panel card">
+    <view class="comment-panel-head">
+      <view>
+        <text class="section-title">评论区</text>
+        <text class="comment-subtitle">{{commentTotal}} 条讨论</text>
+      </view>
+      <view class="comment-stat-tabs">
+        <view class="comment-stat-item comment-stat-item-active">
+          <text class="comment-stat-num">{{commentTotal}}</text>
+          <text class="comment-stat-label">评论</text>
+        </view>
+        <view class="comment-stat-item">
+          <text class="comment-stat-num">{{articleLikeCount}}</text>
+          <text class="comment-stat-label">赞</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="comment-filter-bar">
+      <view class="comment-sort-group">
+        <view class="comment-sort-chip {{sortBy === 'earliest' ? 'comment-sort-chip-active' : ''}}" data-sort="earliest" bindtap="onChangeCommentSort">最早</view>
+        <view class="comment-sort-chip {{sortBy === 'latest' ? 'comment-sort-chip-active' : ''}}" data-sort="latest" bindtap="onChangeCommentSort">最新</view>
+        <view class="comment-sort-chip {{sortBy === 'hottest' ? 'comment-sort-chip-active' : ''}}" data-sort="hottest" bindtap="onChangeCommentSort">最热</view>
+      </view>
+      <view class="comment-owner-toggle {{onlyMainComments ? 'comment-owner-toggle-active' : ''}}" bindtap="toggleOnlyMainComments">只看楼主</view>
+    </view>
+
+    <block wx:for="{{comments}}" wx:key="id" wx:for-item="comment">
+      <view class="comment-thread {{index < comments.length - 1 ? 'comment-border' : ''}}">
+        <view class="comment-head">
+          <view class="comment-user-link" bindtap="goUserProfile" data-comment="{{comment}}">
+            <image wx:if="{{comment.userAvatar}}" class="comment-avatar" src="{{comment.userAvatar}}" mode="aspectFill"></image>
+            <view wx:else class="comment-avatar media-placeholder avatar-placeholder small-avatar">
+              <text>{{comment.avatarText}}</text>
+            </view>
+            <view class="comment-user-meta">
+              <view class="comment-user-row">
+                <text class="comment-user">{{comment.userNickname || '微信用户'}}</text>
+                <text wx:if="{{comment.isAuthorComment}}" class="comment-author-badge">楼主</text>
+                <text class="comment-floor">{{comment.floorText}}</text>
+              </view>
+              <text class="comment-time">{{comment.createdAtText}}</text>
+            </view>
+          </view>
+        </view>
+        <text class="comment-text">{{comment.content}}</text>
+        <view wx:if="{{comment.previewMediaItems.length}}" class="comment-media-grid comment-media-block">
+          <block wx:for="{{comment.previewMediaItems}}" wx:key="index" wx:for-item="mediaItem">
+            <view class="comment-media-item">
+              <image wx:if="{{mediaItem.type === 'image'}}" class="comment-media-image" src="{{mediaItem.url}}" mode="aspectFill" bindtap="previewCommentImage" data-id="{{comment.id}}" data-url="{{mediaItem.url}}"></image>
+              <video wx:else class="comment-media-video" src="{{mediaItem.url}}" controls object-fit="cover"></video>
+              <view wx:if="{{!comment.mediaExpanded && comment.hiddenMediaCount > 0 && index === comment.previewMediaItems.length - 1}}" class="comment-media-more" bindtap="toggleCommentMedia" data-id="{{comment.id}}">+{{comment.hiddenMediaCount}}</view>
+            </view>
+          </block>
+        </view>
+        <text wx:if="{{comment.mediaExpanded && comment.mediaItems.length > 3}}" class="media-collapse" bindtap="toggleCommentMedia" data-id="{{comment.id}}">收起媒体</text>
+        <view class="comment-actions-row">
+          <view class="comment-inline-action" bindtap="onChooseReply" data-comment="{{comment}}">💬 回复</view>
+          <view class="comment-inline-action {{comment.liked ? 'comment-inline-action-active' : ''}}" bindtap="toggleCommentLike" data-id="{{comment.id}}" data-liked="{{comment.liked}}">👍 {{comment.likeCount || 0}}</view>
+          <text wx:if="{{comment.isMine}}" class="comment-inline-action delete-link" bindtap="onDeleteComment" data-id="{{comment.id}}">删除</text>
+        </view>
+
+        <view wx:if="{{comment.replies.length}}" class="reply-list">
+          <block wx:for="{{comment.replies}}" wx:key="id" wx:for-item="reply">
+            <view class="reply-item">
+              <view class="reply-head">
+                <view class="comment-user-link" bindtap="goUserProfile" data-comment="{{reply}}">
+                  <image wx:if="{{reply.userAvatar}}" class="comment-avatar" src="{{reply.userAvatar}}" mode="aspectFill"></image>
+                  <view wx:else class="comment-avatar media-placeholder avatar-placeholder mini-avatar">
+                    <text>{{reply.avatarText}}</text>
+                  </view>
+                  <view class="comment-user-meta">
+                    <text class="reply-user">{{reply.userNickname || '微信用户'}}</text>
+                    <text wx:if="{{reply.isAuthorComment}}" class="comment-author-badge">楼主</text>
+                    <text class="comment-time">{{reply.createdAtText}}</text>
+                  </view>
+                </view>
+              </view>
+              <text class="reply-text">@{{reply.replyTargetNickname || '楼主'}} {{reply.content}}</text>
+              <view class="comment-actions-row">
+                <view class="comment-inline-action" bindtap="onChooseReply" data-comment="{{reply}}">💬 回复</view>
+                <view class="comment-inline-action {{reply.liked ? 'comment-inline-action-active' : ''}}" bindtap="toggleCommentLike" data-id="{{reply.id}}" data-liked="{{reply.liked}}">👍 {{reply.likeCount || 0}}</view>
+                <text wx:if="{{reply.isMine}}" class="comment-inline-action delete-link" bindtap="onDeleteComment" data-id="{{reply.id}}">删除</text>
+              </view>
+            </view>
+          </block>
+        </view>
+      </view>
+    </block>
+
+    <view wx:if="{{!comments.length && !commentsLoading}}" class="empty">还没有评论，来抢个沙发</view>
+    <view wx:if="{{comments.length}}" class="load-more">
+      {{commentsLoading ? '加载更多评论中...' : (commentFinished ? '评论已经到底了' : '上拉加载更多评论')}}
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{article}}" class="detail-fixed-bar">
+  <view class="detail-comment-trigger" bindtap="openCommentComposer">
+    <text class="detail-comment-trigger-icon">✎</text>
+    <text class="detail-comment-trigger-text">写评论...</text>
+  </view>
+  <view class="detail-fixed-action" bindtap="scrollToCommentComposer">
+    <text class="detail-fixed-icon">💬</text>
+    <text class="detail-fixed-count">{{commentTotal}}</text>
+  </view>
+  <view class="detail-fixed-action {{hasLiked ? 'detail-fixed-action-active' : ''}}" bindtap="toggleLike">
+    <text class="detail-fixed-icon">👍</text>
+    <text class="detail-fixed-count">{{articleLikeCount}}</text>
+  </view>
+  <button class="detail-fixed-action detail-fixed-share" open-type="share">
+    <text class="detail-fixed-icon">↗</text>
+    <text class="detail-fixed-count">{{articleShareCount}}</text>
+  </button>
+  <view class="detail-fixed-action {{isFavorited ? 'detail-fixed-action-active' : ''}}" bindtap="toggleFavorite">
+    <text class="detail-fixed-icon">★</text>
+  </view>
+</view>
+
+<view wx:if="{{article && composerVisible}}" class="comment-popup-mask" bindtap="closeCommentComposer">
+  <view class="comment-popup-sheet" catchtap="noop">
+    <view class="comment-popup-head">
+      <view>
+        <text class="comment-popup-title">{{replyingComment ? '回复评论' : '写评论'}}</text>
+        <text wx:if="{{replyingComment}}" class="comment-popup-subtitle">回复 {{replyingComment.userNickname || '用户'}}</text>
+      </view>
+      <text class="comment-popup-close" bindtap="closeCommentComposer">×</text>
+    </view>
+    <textarea wx:if="{{!replyingComment}}" class="comment-input" placeholder="写下你的看法" value="{{commentContent}}" bindinput="onInputComment"></textarea>
+    <textarea wx:else class="comment-input" placeholder="输入回复内容" value="{{replyContent}}" bindinput="onInputReply"></textarea>
+    <text class="comment-limit-text">{{replyingComment ? ('回复图片区间 ' + replyImageLimitText) : ('评论图片区间 ' + commentImageLimitText)}}，图片和视频合计最多 9 项</text>
+    <view wx:if="{{!replyingComment}}" class="draft-media-grid detail-draft-grid">
+      <block wx:for="{{commentMediaItems}}" wx:key="index">
+        <view class="draft-media-item">
+          <image wx:if="{{item.type === 'image'}}" class="draft-media-image" src="{{item.url}}" mode="aspectFill" bindtap="previewDraftImage" data-target="commentMediaItems" data-url="{{item.url}}"></image>
+          <video wx:else class="draft-media-video" src="{{item.url}}" controls object-fit="cover"></video>
+          <text class="draft-media-remove" bindtap="removeDraftMedia" data-target="commentMediaItems" data-index="{{index}}">×</text>
+        </view>
+      </block>
+      <view wx:if="{{commentMediaItems.length < 9}}" class="media-add-tile" bindtap="chooseCommentImages">
+        <text class="media-add-plus">+</text>
+        <text class="media-add-text">继续添加</text>
+      </view>
+    </view>
+    <view wx:if="{{replyingComment}}" class="draft-media-grid detail-draft-grid">
+      <block wx:for="{{replyMediaItems}}" wx:key="index">
+        <view class="draft-media-item">
+          <image wx:if="{{item.type === 'image'}}" class="draft-media-image" src="{{item.url}}" mode="aspectFill" bindtap="previewDraftImage" data-target="replyMediaItems" data-url="{{item.url}}"></image>
+          <video wx:else class="draft-media-video" src="{{item.url}}" controls object-fit="cover"></video>
+          <text class="draft-media-remove" bindtap="removeDraftMedia" data-target="replyMediaItems" data-index="{{index}}">×</text>
+        </view>
+      </block>
+      <view wx:if="{{replyMediaItems.length < 9}}" class="media-add-tile" bindtap="chooseReplyImages">
+        <text class="media-add-plus">+</text>
+        <text class="media-add-text">继续添加</text>
+      </view>
+    </view>
+    <view class="media-picker-row">
+      <button wx:if="{{!replyingComment}}" class="icon-action-btn" bindtap="chooseCommentImages">▣</button>
+      <button wx:if="{{!replyingComment}}" class="icon-action-btn" bindtap="chooseCommentVideo">▶</button>
+      <button wx:if="{{replyingComment}}" class="icon-action-btn" bindtap="chooseReplyImages">▣</button>
+      <button wx:if="{{replyingComment}}" class="icon-action-btn" bindtap="chooseReplyVideo">▶</button>
+      <button wx:if="{{!replyingComment}}" class="primary-btn comment-submit-btn" bindtap="submitComment">发布</button>
+      <button wx:if="{{replyingComment}}" class="primary-btn comment-submit-btn" bindtap="submitReply">发送</button>
+    </view>
+  </view>
+</view>
+
+<view wx:elif="{{loading}}" class="page empty">正在加载详情...</view>
+<view wx:else class="page empty">未找到文章</view>

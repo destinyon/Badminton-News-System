@@ -1,0 +1,46 @@
+<view class="page">
+  <view wx:if="{{profile}}" class="card mine-hero">
+    <view class="mine-hero-head">
+      <image class="mine-avatar" src="{{profile.avatar || 'https://dummyimage.com/160x160/0f766e/ffffff&text=U'}}" mode="aspectFill"></image>
+      <view class="mine-main">
+        <text class="mine-name">{{profile.nickname || '微信用户'}}</text>
+        <text class="mine-meta">ID {{profile.id}} · {{profile.status === 1 ? '状态正常' : '状态禁用'}}</text>
+        <text class="mine-chip">我的主页</text>
+      </view>
+    </view>
+
+  </view>
+
+  <view class="card quick-card">
+    <view class="section-head">
+      <text class="section-title">快捷入口</text>
+    </view>
+    <view class="quick-grid">
+      <view class="quick-item" bindtap="goMyComments">
+        <text class="quick-number">{{commentsTotal}}</text>
+        <text class="quick-label">我的评论</text>
+      </view>
+      <view class="quick-item" bindtap="goMySubmissions">
+        <text class="quick-number">{{submissionsTotal}}</text>
+        <text class="quick-label">我的投稿</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="card publish-card">
+    <view>
+      <text class="section-title">发布新投稿</text>
+    </view>
+    <button class="primary-btn publish-entry-btn" bindtap="goPublish">去投稿</button>
+  </view>
+
+  <view class="card about-card" bindtap="goMyInfo">
+        <text class="section-title">我的信息</text>
+  </view>
+  <view class="card about-card" bindtap="goAbout">
+    <view>
+      <text class="section-title">关于我们</text>
+    </view>
+    <text class="about-arrow">›</text>
+  </view>
+</view>

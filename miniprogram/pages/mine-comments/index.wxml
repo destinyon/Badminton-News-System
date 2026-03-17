@@ -1,0 +1,75 @@
+<view class="page">
+  <view class="card list-hero">
+    <text class="list-title">我的评论</text>
+    <text class="list-desc">点进文章继续看上下文，也可以在这里直接修改或删除自己的评论。</text>
+  </view>
+
+  <view class="card list-panel">
+    <view class="section-head">
+      <text class="section-title">评论记录</text>
+      <text class="section-subtitle">共 {{commentsTotal}} 条</text>
+    </view>
+    <block wx:for="{{myComments}}" wx:key="id" wx:for-item="comment">
+      <view class="mine-comment {{index < myComments.length - 1 ? 'mine-comment-border' : ''}}" bindtap="goCommentArticle" data-article-id="{{comment.articleId}}">
+        <text class="mine-comment-article">《{{comment.articleTitleText}}》</text>
+        <text wx:if="{{comment.replyText}}" class="mine-comment-reply">回复 {{comment.replyText}}</text>
+        <text class="mine-comment-text">{{comment.content}}</text>
+        <view wx:if="{{comment.previewMediaItems.length}}" class="comment-media-grid mine-comment-media">
+          <block wx:for="{{comment.previewMediaItems}}" wx:key="index" wx:for-item="mediaItem">
+            <view class="comment-media-item">
+              <image wx:if="{{mediaItem.type === 'image'}}" class="comment-media-image" src="{{mediaItem.url}}" mode="aspectFill" catchtap="previewCommentImage" data-id="{{comment.id}}" data-url="{{mediaItem.url}}"></image>
+              <video wx:else class="comment-media-video" src="{{mediaItem.url}}" controls object-fit="cover"></video>
+              <view wx:if="{{!comment.mediaExpanded && comment.hiddenMediaCount > 0 && index === comment.previewMediaItems.length - 1}}" class="comment-media-more" catchtap="toggleCommentMedia" data-id="{{comment.id}}">+{{comment.hiddenMediaCount}}</view>
+            </view>
+          </block>
+        </view>
+        <text wx:if="{{comment.mediaExpanded && comment.mediaItems.length > 3}}" class="media-collapse" catchtap="toggleCommentMedia" data-id="{{comment.id}}">收起媒体</text>
+        <view class="mine-comment-meta">
+          <view class="mine-comment-time-group">
+            <text>创建 {{comment.createdAtText}}</text>
+            <text>更新 {{comment.updatedAtText}}</text>
+          </view>
+          <view class="mine-comment-actions">
+            <text class="edit-link" catchtap="startEditComment" data-id="{{comment.id}}">编辑</text>
+            <text class="delete-link" catchtap="deleteMyComment" data-id="{{comment.id}}">删除</text>
+          </view>
+        </view>
+      </view>
+    </block>
+    <view wx:if="{{!myComments.length && !loading && hasLoaded}}" class="empty">你还没有评论记录</view>
+    <view wx:if="{{myComments.length}}" class="load-more">
+      {{commentsLoading ? '正在加载更多评论...' : (commentsFinished ? '评论记录已经到底了' : '上拉加载更多')}}
+    </view>
+  </view>
+</view>
+
+<view wx:if="{{editingCommentId}}" class="edit-popup-mask" bindtap="cancelEditComment">
+  <view class="edit-popup-card card" catchtap="noop">
+    <view class="section-head edit-card-head">
+      <view>
+        <text class="section-title">编辑我的评论</text>
+        <text class="section-subtitle">《{{commentEditForm.articleTitle}}》</text>
+      </view>
+      <text class="edit-close" bindtap="cancelEditComment">×</text>
+    </view>
+    <textarea class="comment-edit-input" maxlength="1000" placeholder="修改你的评论内容" value="{{commentEditForm.content}}" bindinput="onInputEditComment"></textarea>
+    <text class="helper-text">评论图片总量 {{commentImageLimitText}}，图片和视频最多 9 项</text>
+    <view class="draft-media-grid mine-edit-media-grid">
+      <block wx:for="{{commentEditForm.mediaItems}}" wx:key="index">
+        <view class="draft-media-item">
+          <image wx:if="{{item.type === 'image'}}" class="draft-media-image" src="{{item.url}}" mode="aspectFill" bindtap="previewEditCommentImage" data-url="{{item.url}}"></image>
+          <video wx:else class="draft-media-video" src="{{item.url}}" controls object-fit="cover"></video>
+          <text class="draft-media-remove" bindtap="removeEditCommentMedia" data-index="{{index}}">×</text>
+        </view>
+      </block>
+      <view wx:if="{{commentEditForm.mediaItems.length < 9}}" class="media-add-tile" bindtap="chooseEditCommentImages">
+        <text class="media-add-plus">+</text>
+        <text class="media-add-text">继续添加</text>
+      </view>
+    </view>
+    <view class="edit-popup-actions">
+      <button class="ghost-btn edit-cancel-btn" bindtap="cancelEditComment">取消</button>
+      <button class="primary-btn edit-save-btn" bindtap="saveEditedComment">保存修改</button>
+    </view>
+  </view>
+</view>

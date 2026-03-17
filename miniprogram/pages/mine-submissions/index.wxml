@@ -1,0 +1,135 @@
+<view class="page">
+  <view class="card list-hero">
+    <view>
+      <text class="list-title">我的投稿</text>
+      <text class="list-desc">这里看自己的投稿记录，修改会用独立弹层处理，不会挤回发布页面。</text>
+    </view>
+    <button class="primary-btn publish-entry-btn" bindtap="goPublish">去发布</button>
+  </view>
+
+  <view class="card list-panel">
+    <view class="section-head">
+      <text class="section-title">投稿记录</text>
+      <text class="section-subtitle">共 {{submissionsTotal}} 条</text>
+    </view>
+    <block wx:for="{{mySubmissions}}" wx:key="id" wx:for-item="submission">
+      <view class="submission-item {{index < mySubmissions.length - 1 ? 'submission-border' : ''}}">
+        <view class="submission-head">
+          <text class="submission-title">{{submission.title}}</text>
+          <text class="submission-status {{submission.statusClass}}">{{submission.statusText}}</text>
+        </view>
+        <text class="submission-meta">{{submission.categoryName || '未分类'}} · 创建 {{submission.createdAtText}}</text>
+        <text class="submission-meta">最后更新 {{submission.updatedAtText}}</text>
+        <text wx:if="{{submission.tagText}}" class="submission-tags">{{submission.tagText}}</text>
+        <text class="submission-summary">{{submission.summary || submission.contentText}}</text>
+        <view wx:if="{{submission.previewMediaItems.length}}" class="submission-media-grid submission-media-block">
+          <block wx:for="{{submission.previewMediaItems}}" wx:key="index" wx:for-item="mediaItem">
+            <view class="submission-media-item">
+              <image wx:if="{{mediaItem.type === 'image'}}" class="submission-media-image" src="{{mediaItem.url}}" mode="aspectFill" bindtap="previewSubmissionImage" data-id="{{submission.id}}" data-url="{{mediaItem.url}}"></image>
+              <video wx:else class="submission-media-video" src="{{mediaItem.url}}" controls object-fit="cover"></video>
+              <view wx:if="{{submission.hiddenMediaCount > 0 && index === submission.previewMediaItems.length - 1}}" class="submission-media-more">+{{submission.hiddenMediaCount}}</view>
+            </view>
+          </block>
+        </view>
+        <view class="submission-actions">
+          <button class="ghost-btn compact-btn" bindtap="startEditSubmission" data-id="{{submission.id}}">编辑</button>
+          <button class="ghost-btn compact-btn danger-btn" bindtap="deleteMySubmission" data-id="{{submission.id}}">删除</button>
+        </view>
+      </view>
+    </block>
+    <view wx:if="{{!mySubmissions.length && !loading && hasLoaded}}" class="empty">你还没有投稿记录，去发布第一条吧</view>
+  </view>
+</view>
+
+<view wx:if="{{editingSubmissionId}}" class="edit-popup-mask" bindtap="cancelEditSubmission">
+  <view class="edit-popup-card card submission-popup-card" catchtap="noop">
+    <view class="section-head edit-card-head">
+      <view>
+        <text class="section-title">编辑我的投稿</text>
+        <text class="section-subtitle">修改后会重新进入审核/发布流程</text>
+      </view>
+      <text class="edit-close" bindtap="cancelEditSubmission">×</text>
+    </view>
+
+    <view class="limit-board compact-limit-board">
+      <view class="limit-chip">
+        <text class="limit-label">封面限制</text>
+        <text class="limit-value">{{submissionCoverLimitText}}</text>
+      </view>
+      <view class="limit-chip">
+        <text class="limit-label">正文图片总量</text>
+        <text class="limit-value">{{submissionImageLimitText}}</text>
+      </view>
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">标题</text>
+      <input class="form-input" maxlength="40" placeholder="例如：社区俱乐部夜训现场观察" value="{{submissionEditForm.title}}" data-field="title" bindinput="onInputSubmissionField" />
+    </view>
+
+    <view class="form-item">
+      <view class="tag-head-row">
+        <text class="form-label">标签</text>
+        <text class="helper-text">可多选，最多 8 个</text>
+      </view>
+      <view class="tag-select-grid">
+        <block wx:for="{{tagOptions}}" wx:key="value">
+          <view class="tag-option-chip {{item.selected ? 'tag-option-chip-active' : ''}}" bindtap="onToggleSubmissionTag" data-tag="{{item.value}}">{{item.value}}</view>
+        </block>
+      </view>
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">分类</text>
+      <picker mode="selector" range="{{categories}}" range-key="name" value="{{submissionCategoryIndex}}" bindchange="onPickSubmissionCategory">
+        <view class="picker-field">{{categories.length && categories[submissionCategoryIndex] ? categories[submissionCategoryIndex].name : '请选择分类'}}</view>
+      </picker>
+    </view>
+
+    <view class="form-item">
+      <text class="form-label">正文</text>
+      <textarea class="form-textarea form-content" maxlength="5000" placeholder="写下训练见闻、比赛观察或俱乐部故事" value="{{submissionEditForm.contentText}}" data-field="contentText" bindinput="onInputSubmissionField"></textarea>
+    </view>
+
+    <view class="form-item">
+      <view class="cover-head">
+        <view>
+          <text class="form-label">封面</text>
+          <text class="helper-text">仅支持 1 张，建议 5MB 内</text>
+        </view>
+      </view>
+      <image wx:if="{{submissionEditForm.coverPreviewUrl}}" class="cover-preview" src="{{submissionEditForm.coverPreviewUrl}}"bindtap="chooseSubmissionCoverImage" mode="aspectFill"></image>
+      <view wx:else class="cover-placeholder" bindtap="chooseSubmissionCoverImage">
+        <text class="cover-placeholder-icon">▣</text>
+        <text>选择一张代表投稿主题的封面图</text>
+      </view>
+    </view>
+
+    <view class="form-item">
+      <view class="media-head">
+        <view>
+          <text class="form-label">正文媒体</text>
+          <text class="helper-text">图片总量不超过 20MB，图片和视频最多 9 项</text>
+        </view>
+      </view>
+      <view class="draft-media-grid submission-draft-grid">
+        <block wx:for="{{submissionEditForm.mediaItems}}" wx:key="index">
+          <view class="draft-media-item">
+            <image wx:if="{{item.type === 'image'}}" class="draft-media-image" src="{{item.url}}" mode="aspectFill" bindtap="previewEditSubmissionImage" data-url="{{item.url}}"></image>
+            <video wx:else class="draft-media-video" src="{{item.url}}" controls object-fit="cover"></video>
+            <text class="draft-media-remove" bindtap="removeSubmissionMedia" data-index="{{index}}">×</text>
+          </view>
+        </block>
+        <view wx:if="{{submissionEditForm.mediaItems.length < 9}}" class="media-add-tile" bindtap="chooseSubmissionImages">
+          <text class="media-add-plus">+</text>
+          <text class="media-add-text">继续添加</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="edit-popup-actions">
+      <button class="ghost-btn edit-cancel-btn" bindtap="cancelEditSubmission">取消</button>
+      <button class="primary-btn edit-save-btn" bindtap="saveEditedSubmission">保存修改</button>
+    </view>
+  </view>
+</view>

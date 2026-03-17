@@ -1,0 +1,356 @@
+.about-page {
+  min-height: 100vh;
+  padding: 24rpx;
+  background: linear-gradient(145deg, #d4ead0 0%, #c3e0c0 100%);
+}
+
+.about-shell {
+  position: relative;
+}
+
+.about-card {
+  position: relative;
+  overflow: hidden;
+  padding: 34rpx 26rpx 30rpx;
+  border-radius: 48rpx;
+  background: rgba(255, 254, 250, 0.96);
+  border: 2rpx solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 20rpx 36rpx rgba(60, 80, 50, 0.18), 0 8rpx 18rpx rgba(180, 210, 150, 0.25);
+}
+
+.about-decor {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.about-decor-top {
+  top: 18rpx;
+  left: 26rpx;
+  color: rgba(243, 203, 165, 0.9);
+  font-size: 40rpx;
+  letter-spacing: 8rpx;
+}
+
+.about-decor-racket {
+  right: 10rpx;
+  bottom: 14rpx;
+  color: rgba(177, 216, 168, 0.38);
+  font-size: 92rpx;
+  transform: rotate(10deg);
+}
+
+.title-section,
+.feature-section,
+.team-section,
+.contact-section,
+.footer-bubble {
+  position: relative;
+  z-index: 2;
+}
+
+.title-section {
+  text-align: center;
+}
+
+.title-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14rpx;
+}
+
+.title-main {
+  font-size: 56rpx;
+  font-weight: 700;
+  color: #2d5e3a;
+  text-shadow: 4rpx 4rpx 0 #f5e3c9;
+}
+
+.title-pill {
+  padding: 10rpx 28rpx;
+  border-radius: 999rpx;
+  background: #fceeb8;
+  border: 2rpx dotted #f9b83c;
+  color: #b45f2b;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+.kaomoji-big {
+  display: block;
+  margin-top: 18rpx;
+  font-size: 44rpx;
+  color: #355f35;
+}
+
+.subhead {
+  display: inline-block;
+  margin-top: 16rpx;
+  padding: 12rpx 28rpx;
+  border-radius: 999rpx;
+  background: #e7f3dd;
+  border: 2rpx solid #f9ffc2;
+  box-shadow: 0 6rpx 0 #aacf9e;
+  color: #3d673d;
+  font-size: 24rpx;
+}
+
+.divider {
+  height: 12rpx;
+  margin: 32rpx 0 28rpx;
+  border-radius: 999rpx;
+  background: repeating-linear-gradient(90deg, #f3b98a 0rpx, #f3b98a 18rpx, #fce5c1 18rpx, #fce5c1 36rpx);
+}
+
+.intro-bubble {
+  padding: 26rpx 22rpx;
+  border-radius: 36rpx 36rpx 36rpx 16rpx;
+  background: #fafff7;
+  border: 2rpx solid #ffffff;
+  box-shadow: inset 0 -6rpx 0 #b5d6a5, 0 8rpx 0 #8cb87a;
+}
+
+.intro-text {
+  display: block;
+  font-size: 28rpx;
+  line-height: 1.9;
+  color: #345e34;
+}
+
+.intro-text + .intro-text {
+  margin-top: 18rpx;
+}
+
+.feature-section {
+  margin-top: 34rpx;
+}
+
+.feature-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin-bottom: 18rpx;
+}
+
+.feature-title {
+  font-size: 38rpx;
+  font-weight: 700;
+  color: #467a46;
+}
+
+.feature-kaomoji {
+  padding: 6rpx 16rpx;
+  border-radius: 999rpx;
+  background: #fbdbc1;
+  color: #7b4c1f;
+  font-size: 24rpx;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16rpx;
+}
+
+.feature-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  padding: 18rpx 8rpx;
+  border-radius: 30rpx;
+  border: 3rpx solid #fdfdf0;
+  background: #eaf5e1;
+  box-shadow: 0 6rpx 0 #b1cf9a;
+}
+
+.feature-icon {
+  font-size: 40rpx;
+}
+
+.feature-label {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #2c612c;
+}
+
+.team-section {
+  margin-top: 36rpx;
+  padding: 26rpx 18rpx;
+  border-radius: 40rpx 40rpx 40rpx 14rpx;
+  background: #fbefdd;
+  border: 3rpx solid #fff5d6;
+  box-shadow: 0 8rpx 0 #dbbd94;
+}
+
+.team-title-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 20rpx;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #fff1d2;
+  border: 2rpx dashed #fca975;
+}
+
+.team-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #9b531b;
+}
+
+.team-title-kaomoji {
+  font-size: 24rpx;
+  color: #7a4d23;
+}
+
+.team-member {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 14rpx 18rpx 14rpx 12rpx;
+  border-radius: 50rpx 20rpx 20rpx 50rpx;
+  background: #fffcf5;
+  border: 2rpx solid #fadbb1;
+  box-shadow: 0 4rpx 0 #d4b286;
+}
+
+.team-member + .team-member {
+  margin-top: 20rpx;
+}
+
+.avatar-kaomoji {
+  min-width: 136rpx;
+  padding: 18rpx 16rpx;
+  border-radius: 38% 62% 58% 42% / 42% 50% 50% 58%;
+  border: 3rpx solid #fff6e6;
+  background: linear-gradient(135deg, #ffeac0, #fdcf94);
+  box-shadow: 0 5rpx 0 #c29b6b;
+  text-align: center;
+  font-size: 30rpx;
+  color: #4f2e14;
+}
+
+.member-main {
+  flex: 1;
+}
+
+.member-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.member-name {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #673f1b;
+}
+
+.member-role {
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: #fed9b0;
+  color: #a14613;
+  font-size: 22rpx;
+}
+
+.member-desc {
+  display: inline-block;
+  margin-top: 10rpx;
+  padding: 8rpx 14rpx;
+  border-radius: 30rpx;
+  background: #f9eddd;
+  border: 2rpx dotted #fdb48b;
+  color: #7a5c3a;
+  font-size: 24rpx;
+  line-height: 1.8;
+}
+
+.sticker-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18rpx;
+}
+
+.sticker {
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: #c7eca6;
+  border: 2rpx solid #93c47d;
+  color: #2b572b;
+  font-size: 22rpx;
+}
+
+.contact-section {
+  margin-top: 32rpx;
+  padding: 22rpx 20rpx;
+  border-radius: 30rpx;
+  background: #eef8e7;
+}
+
+.contact-title {
+  display: block;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #356435;
+}
+
+.contact-item {
+  display: block;
+  margin-top: 14rpx;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+.footer-bubble {
+  margin-top: 30rpx;
+  padding: 22rpx 14rpx;
+  border-radius: 80rpx 20rpx 80rpx 20rpx;
+  background: #d9f0cd;
+  border: 4rpx solid #fefbcb;
+  box-shadow: inset 0 -4rpx 0 #bbdaac, 0 6rpx 0 #94b484;
+  text-align: center;
+}
+
+.footer-line,
+.footer-small {
+  display: block;
+  color: #356435;
+  line-height: 1.8;
+}
+
+.footer-line {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.footer-kaomoji {
+  display: inline-block;
+  margin: 12rpx 0 8rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 30rpx;
+  background: #ffe3b7;
+  border: 2rpx solid #fcac6c;
+  font-size: 34rpx;
+}
+
+.footer-small {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+}
+
+.page-tail {
+  display: block;
+  margin-top: 18rpx;
+  text-align: center;
+  color: #a5c891;
+  font-size: 28rpx;
+}

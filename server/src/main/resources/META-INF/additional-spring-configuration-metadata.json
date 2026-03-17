@@ -1,0 +1,29 @@
+{
+  "properties": [
+    {
+      "name": "app.jwt.secret",
+      "type": "java.lang.String",
+      "description": "JWT signing secret for admin authentication."
+    },
+    {
+      "name": "app.jwt.issuer",
+      "type": "java.lang.String",
+      "description": "JWT issuer name."
+    },
+    {
+      "name": "app.jwt.expiration-hours",
+      "type": "java.lang.Long",
+      "description": "JWT expiration time in hours."
+  },
+  {
+    "name": "app.file.upload-dir",
+    "type": "java.lang.String",
+    "description": "Local upload storage directory."
+  },
+  {
+    "name": "app.file.access-path",
+    "type": "java.lang.String",
+    "description": "Public access path prefix for uploaded files."
+    }
+  ]
+}

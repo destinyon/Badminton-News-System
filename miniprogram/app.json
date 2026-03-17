@@ -1,0 +1,64 @@
+{
+  "lazyCodeLoading":"requiredComponents",
+  "pages": [
+    "pages/home/index",
+    "pages/category/index",
+    "pages/favorites/index",
+    "pages/mine/index",
+    "pages/publish/index",
+    "pages/mine-comments/index",
+    "pages/mine-submissions/index",
+    "pages/ai-assistant/index",
+    "pages/mine-info/index",
+    "pages/about/index",
+    "pages/profile/index",
+    "pages/detail/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "羽毛球资讯",
+    "navigationBarBackgroundColor": "#0f766e",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f3f4f6",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#64748b",
+    "selectedColor": "#0f766e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页",
+        "iconPath": "assets/tabbar/home.png",
+        "selectedIconPath": "assets/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/category/index",
+        "text": "分类",
+        "iconPath": "assets/tabbar/category.png",
+        "selectedIconPath": "assets/tabbar/category-active.png"
+      },
+      {
+        "pagePath": "pages/favorites/index",
+        "text": "收藏",
+        "iconPath": "assets/tabbar/favorites.png",
+        "selectedIconPath": "assets/tabbar/favorites-active.png"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的",
+        "iconPath": "assets/tabbar/mine.png",
+        "selectedIconPath": "assets/tabbar/mine-active.png"
+      },
+      {
+        "pagePath": "pages/ai-assistant/index",
+        "text": "AI助手",
+        "iconPath": "assets/tabbar/category.png",
+        "selectedIconPath": "assets/tabbar/category-active.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

@@ -1,0 +1,81 @@
+.favorite-card {
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.favorite-main {
+  display: flex;
+  gap: 20rpx;
+}
+
+.favorite-cover {
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 18rpx;
+  flex-shrink: 0;
+}
+
+.favorite-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.favorite-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.favorite-tags {
+  margin-top: 12rpx;
+  color: #0f766e;
+  line-height: 1.7;
+  font-size: 22rpx;
+}
+
+.favorite-meta {
+  margin-top: auto;
+  color: #94a3b8;
+  font-size: 22rpx;
+}
+
+.favorite-card button {
+  margin-top: 20rpx;
+}
+
+.favorite-actions-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14rpx;
+  margin-top: 20rpx;
+}
+
+.favorite-icon-btn {
+  min-width: 88rpx;
+  height: 72rpx;
+  margin: 0;
+  padding: 0 22rpx;
+  border-radius: 999rpx;
+  background: #fff7ed;
+  color: #b45309;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  line-height: 1;
+}
+
+.favorite-open-btn {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.favorite-remove-btn {
+  background: #fff7ed;
+  color: #b45309;
+}
+
+.favorite-icon-btn::after {
+  border: 0;
+}

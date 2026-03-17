@@ -1,0 +1,36 @@
+<view class="page about-page">
+  <view class="about-shell">
+    <view class="about-decor about-decor-top">⚬ ⚬ ⚬</view>
+    <view class="about-decor about-decor-racket">🏸🏸🏸</view>
+
+    <view class="about-card">
+      <view class="title-section">
+        <text class="title-main">⚬ 羽毛球新闻小基地 ⚬</text>
+        <view class="title-row">
+          <text class="title-pill">羽球窝</text>
+        </view>
+        <text class="kaomoji-big">( ˶ˆ꒳ˆ˵ )</text>
+      </view>
+
+      <view class="divider"></view>
+
+      <view class="intro-bubble">
+        <text class="intro-text">🏸✨ 这里是羽球窝，你的专属羽毛球新闻快乐源泉！我们会努力把赛事资讯、球星动态、训练技巧和社区故事整理得更轻松、更好读，也想让你一打开就有种“诶”的感觉。</text>
+        <text class="intro-text">🧶🤍 我们是一群认真又有点迷糊的羽球爱好者：有人爱蹲战报，有人爱拍现场。虽然偶尔会手忙脚乱，但做内容的时候还是会乖乖较真啦。</text>
+      </view>
+
+
+
+      <view class="footer-bubble">
+        <text class="footer-line">✨ 和我们一起快乐羽球吧 ✨</text>
+        <text class="footer-kaomoji">ฅ^•ﻌ•^ฅ</text>
+        <text class="footer-line">不管是大神还是萌新，都欢迎来羽球窝撒欢～</text>
+        <text class="footer-small">🏸 如果你有建议或想来打个招呼，也欢迎联系呀</text>
+        <text class="contact-item">QQ：2017223584</text>
+        <text class="contact-item">邮箱：why2017223584@163.com</text>
+      </view>
+
+      <text class="page-tail">* 。٩(ˊωˋ*)و ✧ 。*</text>
+    </view>
+  </view>
+</view>
