@@ -16,7 +16,7 @@ import com.example.server.common.PageResult;
 import com.example.server.common.Result;
 import com.example.server.dto.SubmissionAddDTO;
 import com.example.server.dto.SubmissionUpdateDTO;
-import com.example.server.service.SubmissionService;
+import com.example.server.service.ArticleService;
 import com.example.server.vo.SubmissionVO;
 
 import jakarta.validation.Valid;
@@ -26,16 +26,16 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/app/submissions")
 public class AppSubmissionController {
 
-	private final SubmissionService submissionService;
+	private final ArticleService articleService;
 
-	public AppSubmissionController(SubmissionService submissionService) {
-		this.submissionService = submissionService;
+	public AppSubmissionController(ArticleService articleService) {
+		this.articleService = articleService;
 	}
 
 	@PostMapping
 	public Result<Void> create(@RequestHeader("X-User-Id") Long userId,
 			@Valid @RequestBody SubmissionAddDTO submissionAddDTO) {
-		submissionService.create(userId, submissionAddDTO);
+		articleService.createSubmission(userId, submissionAddDTO);
 		return Result.success();
 	}
 
@@ -43,13 +43,13 @@ public class AppSubmissionController {
 	public Result<Void> update(@RequestHeader("X-User-Id") Long userId,
 			@PathVariable Long id,
 			@Valid @RequestBody SubmissionUpdateDTO submissionUpdateDTO) {
-		submissionService.updateMine(userId, id, submissionUpdateDTO);
+		articleService.updateMySubmission(userId, id, submissionUpdateDTO);
 		return Result.success();
 	}
 
 	@DeleteMapping("/{id}")
 	public Result<Void> delete(@RequestHeader("X-User-Id") Long userId, @PathVariable Long id) {
-		submissionService.deleteMine(userId, id);
+		articleService.deleteMySubmission(userId, id);
 		return Result.success();
 	}
 
@@ -57,6 +57,6 @@ public class AppSubmissionController {
 	public Result<PageResult<SubmissionVO>> mySubmissions(@RequestHeader("X-User-Id") Long userId,
 			@RequestParam(defaultValue = "1") Long pageNum,
 			@RequestParam(defaultValue = "10") Long pageSize) {
-		return Result.success(submissionService.pageMine(userId, pageNum, pageSize));
+		return Result.success(articleService.pageMySubmissions(userId, pageNum, pageSize));
 	}
 }

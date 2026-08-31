@@ -11,14 +11,21 @@ import lombok.Setter;
 @Component
 @ConfigurationProperties(prefix = "app.ai")
 public class AiProperties {
-
 	private boolean useLocalEmbedding = true;
 
 	private int chatHistoryLimit = 12;
 
-	private int ragTopK = 5;
+	private int ragTopK = 10;
 
-	private int chunkSize = 500;
+	private double ragScoreThreshold = 0.75D;
 
-	private int chunkOverlap = 80;
+	private int chunkSize = 100;
+
+	private int chunkOverlap = 20;
+
+	private int vectorDimension = 1536;
+
+	private boolean enablePgvector = true;
+
+	private boolean enableIntentRouter = true;
 }

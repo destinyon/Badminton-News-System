@@ -25,5 +25,7 @@ public class AiKnowledgeChunk extends BaseEntity {
 
 	private String embeddingJson;
 
+	private Integer tokenCount;
+
 	private Integer status;
 }

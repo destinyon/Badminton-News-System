@@ -24,4 +24,6 @@ public class AiConversation extends BaseEntity {
 	private String lastMessage;
 
 	private LocalDateTime lastActiveAt;
+
+	private Integer status;
 }

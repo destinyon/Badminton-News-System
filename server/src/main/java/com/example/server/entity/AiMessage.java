@@ -21,9 +21,29 @@ public class AiMessage extends BaseEntity {
 
 	private String role;
 
+	private String messageType;
+
 	private String content;
 
 	private String referencesJson;
 
 	private String toolCallsJson;
+
+	private String toolName;
+
+	private String toolArgs;
+
+	private String toolResult;
+
+	private String modelName;
+
+	private Integer promptTokens;
+
+	private Integer completionTokens;
+
+	private Integer totalTokens;
+
+	private String executeStatus;
+
+	private String errorMessage;
 }

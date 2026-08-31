@@ -13,7 +13,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-@TableName("news_comment_like")
+@TableName("comment_like")
 public class CommentLike {
 
 	@TableId(type = IdType.AUTO)
@@ -23,6 +23,6 @@ public class CommentLike {
 
 	private Long userId;
 
-	@TableField(fill = FieldFill.INSERT)
+	@TableField(value = "create_time", fill = FieldFill.INSERT)
 	private LocalDateTime createdAt;
 }

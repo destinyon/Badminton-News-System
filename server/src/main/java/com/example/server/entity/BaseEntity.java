@@ -13,10 +13,10 @@ import lombok.Setter;
 @Setter
 public abstract class BaseEntity {
 
-	@TableField(fill = FieldFill.INSERT)
+	@TableField(value = "create_time", fill = FieldFill.INSERT)
 	private LocalDateTime createdAt;
 
-	@TableField(fill = FieldFill.INSERT_UPDATE)
+	@TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
 	private LocalDateTime updatedAt;
 
 	@TableLogic

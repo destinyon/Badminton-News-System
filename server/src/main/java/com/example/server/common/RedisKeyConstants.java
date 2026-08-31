@@ -4,7 +4,7 @@ public final class RedisKeyConstants {
 
 	public static final String CATEGORY_LIST = "category:list";
 	public static final String HOME_BANNER = "banner:home";
-	public static final String HOT_ARTICLE_LIST = "article:hot:list";
+	public static final String HOT_ARTICLE_LIST_PREFIX = "article:hot:list:";
 	public static final String ARTICLE_HOT_SCORE_ZSET = "article:hot:score";
 	public static final String ARTICLE_LIKE_RANK_ZSET = "article:like:rank";
 	public static final String ARTICLE_VIEW_PREFIX = "article:view:";

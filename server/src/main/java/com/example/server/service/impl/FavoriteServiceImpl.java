@@ -20,6 +20,8 @@ import com.example.server.exception.BusinessException;
 import com.example.server.mapper.ArticleMapper;
 import com.example.server.mapper.FavoriteMapper;
 import com.example.server.service.FavoriteService;
+import com.example.server.mq.dto.ArticleMetricMessageDTO;
+import com.example.server.mq.service.MqProducer;
 import com.example.server.vo.FavoriteVO;
 
 @Service
@@ -28,13 +30,16 @@ public class FavoriteServiceImpl implements FavoriteService {
 	private final FavoriteMapper favoriteMapper;
 	private final ArticleMapper articleMapper;
 	private final StringRedisTemplate stringRedisTemplate;
+	private final MqProducer mqProducer;
 
 	public FavoriteServiceImpl(FavoriteMapper favoriteMapper,
 			ArticleMapper articleMapper,
-			StringRedisTemplate stringRedisTemplate) {
+			StringRedisTemplate stringRedisTemplate,
+			MqProducer mqProducer) {
 		this.favoriteMapper = favoriteMapper;
 		this.articleMapper = articleMapper;
 		this.stringRedisTemplate = stringRedisTemplate;
+		this.mqProducer = mqProducer;
 	}
 
 	@Override
@@ -57,8 +62,7 @@ public class FavoriteServiceImpl implements FavoriteService {
 		stringRedisTemplate.opsForValue().increment(RedisKeyConstants.ARTICLE_FAVORITE_PREFIX + articleId);
 		ensureHotScoreInitialized(article);
 		stringRedisTemplate.opsForZSet().incrementScore(RedisKeyConstants.ARTICLE_HOT_SCORE_ZSET, String.valueOf(articleId), 8D);
-		article.setFavoriteCount((article.getFavoriteCount() == null ? 0L : article.getFavoriteCount()) + 1);
-		articleMapper.updateById(article);
+		sendMetricEvent(articleId, userId, 1L);
 	}
 
 	@Override
@@ -77,9 +81,7 @@ public class FavoriteServiceImpl implements FavoriteService {
 		decrementFavoriteCounter(articleId);
 		ensureHotScoreInitialized(article);
 		stringRedisTemplate.opsForZSet().incrementScore(RedisKeyConstants.ARTICLE_HOT_SCORE_ZSET, String.valueOf(articleId), -8D);
-		long current = article.getFavoriteCount() == null ? 0L : article.getFavoriteCount();
-		article.setFavoriteCount(Math.max(0L, current - 1));
-		articleMapper.updateById(article);
+		sendMetricEvent(articleId, userId, -1L);
 	}
 
 	@Override
@@ -188,5 +190,14 @@ public class FavoriteServiceImpl implements FavoriteService {
 			score += 100D;
 		}
 		stringRedisTemplate.opsForZSet().add(RedisKeyConstants.ARTICLE_HOT_SCORE_ZSET, member, score);
+	}
+
+	private void sendMetricEvent(Long articleId, Long userId, long favoriteDelta) {
+		ArticleMetricMessageDTO event = new ArticleMetricMessageDTO();
+		event.setArticleId(articleId);
+		event.setUserId(userId);
+		event.setFavoriteDelta(favoriteDelta);
+		event.setCreatedTime(java.time.LocalDateTime.now());
+		mqProducer.sendArticleMetric(event);
 	}
 }

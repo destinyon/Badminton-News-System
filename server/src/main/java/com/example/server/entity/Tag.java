@@ -9,7 +9,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-@TableName("news_tag")
+@TableName("article_tags")
 public class Tag extends BaseEntity {
 
 	@TableId(type = IdType.AUTO)

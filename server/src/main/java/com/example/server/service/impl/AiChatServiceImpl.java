@@ -1,19 +1,9 @@
 package com.example.server.service.impl;
 
 import java.time.LocalDateTime;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
@@ -31,6 +21,15 @@ import com.example.server.entity.AiMessage;
 import com.example.server.exception.BusinessException;
 import com.example.server.mapper.AiConversationMapper;
 import com.example.server.mapper.AiMessageMapper;
+import com.example.server.mapper.ArticleLikeMapper;
+import com.example.server.mapper.ArticleMapper;
+import com.example.server.mapper.CategoryMapper;
+import com.example.server.mapper.CommentMapper;
+import com.example.server.mapper.FavoriteMapper;
+import com.example.server.service.AiIntentClassifier;
+import com.example.server.service.AiIntentResult;
+import com.example.server.service.AiIntentType;
+import com.example.server.service.AiPromptTemplates;
 import com.example.server.service.AiChatService;
 import com.example.server.service.AiKnowledgeService;
 import com.example.server.vo.AiConversationVO;
@@ -44,23 +43,42 @@ public class AiChatServiceImpl implements AiChatService {
 	private final AiConversationMapper conversationMapper;
 	private final AiMessageMapper messageMapper;
 	private final AiKnowledgeService aiKnowledgeService;
+	private final FavoriteMapper favoriteMapper;
+	private final ArticleLikeMapper articleLikeMapper;
+	private final CommentMapper commentMapper;
+	private final ArticleMapper articleMapper;
+	private final CategoryMapper categoryMapper;
 	private final AiProperties aiProperties;
+	private final AiIntentClassifier aiIntentClassifier;
 	private final ObjectMapper objectMapper;
 	private final ChatClient chatClient;
-	private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+	private final Map<String, ChainSubAgent> subAgents;
 
 	public AiChatServiceImpl(AiConversationMapper conversationMapper,
 			AiMessageMapper messageMapper,
 			AiKnowledgeService aiKnowledgeService,
+			FavoriteMapper favoriteMapper,
+			ArticleLikeMapper articleLikeMapper,
+			CommentMapper commentMapper,
+			ArticleMapper articleMapper,
+			CategoryMapper categoryMapper,
 			AiProperties aiProperties,
+			AiIntentClassifier aiIntentClassifier,
 			ObjectMapper objectMapper,
 			ChatModel chatModel) {
 		this.conversationMapper = conversationMapper;
 		this.messageMapper = messageMapper;
 		this.aiKnowledgeService = aiKnowledgeService;
+		this.favoriteMapper = favoriteMapper;
+		this.articleLikeMapper = articleLikeMapper;
+		this.commentMapper = commentMapper;
+		this.articleMapper = articleMapper;
+		this.categoryMapper = categoryMapper;
 		this.aiProperties = aiProperties;
+		this.aiIntentClassifier = aiIntentClassifier;
 		this.objectMapper = objectMapper;
 		this.chatClient = ChatClient.builder(chatModel).build();
+		this.subAgents = initSubAgents();
 	}
 
 	@Override
@@ -83,6 +101,7 @@ public class AiChatServiceImpl implements AiChatService {
 		conversation.setTitle(StringUtils.hasText(title) ? title.trim() : "新会话");
 		conversation.setLastMessage(null);
 		conversation.setLastActiveAt(LocalDateTime.now());
+		conversation.setStatus(1);
 		conversationMapper.insert(conversation);
 		return conversation.getId();
 	}
@@ -120,7 +139,9 @@ public class AiChatServiceImpl implements AiChatService {
 		userMessage.setConversationId(conversationId);
 		userMessage.setUserId(userId);
 		userMessage.setRole("user");
+		userMessage.setMessageType("text");
 		userMessage.setContent(content.trim());
+		userMessage.setExecuteStatus("success");
 		messageMapper.insert(userMessage);
 
 		List<AiMessage> history = messageMapper.selectList(new LambdaQueryWrapper<AiMessage>()
@@ -128,29 +149,60 @@ public class AiChatServiceImpl implements AiChatService {
 			.orderByDesc(AiMessage::getCreatedAt, AiMessage::getId)
 			.last("limit " + Math.max(6, aiProperties.getChatHistoryLimit())));
 
+		AiIntentResult intentResult = aiIntentClassifier.classify(content, history);
+		AiIntentType intentType = intentResult.getIntentType();
+		String chainName = StringUtils.hasText(intentResult.getChainName())
+			? intentResult.getChainName()
+			: routeName(intentType);
+		ChainSubAgent subAgent = resolveSubAgent(chainName, intentType);
+		String routedChainName = subAgent.getName();
 		String retrievalQuery = decideRetrievalQuery(content, history);
-		List<AiKnowledgeHitVO> hits = aiKnowledgeService.retrieveTopK(retrievalQuery, aiProperties.getRagTopK());
-		List<WebInsight> webInsights = hits.isEmpty() ? searchWebInsights(retrievalQuery) : List.of();
-		String referencesJson = toJson(hits);
+		List<AiKnowledgeHitVO> hits = "general_chain".equals(routedChainName)
+			? List.of()
+			: aiKnowledgeService.retrieveTopK(retrievalQuery, aiProperties.getRagTopK());
+		AiUserInsightTools tools = new AiUserInsightTools(
+			userId,
+			favoriteMapper,
+			articleLikeMapper,
+			commentMapper,
+			articleMapper,
+			categoryMapper);
 
-		Map<String, Object> toolCallRecord = new LinkedHashMap<>();
-		toolCallRecord.put("tool", "knowledge.retrieveTopK");
-		toolCallRecord.put("query", retrievalQuery);
-		toolCallRecord.put("topK", aiProperties.getRagTopK());
-		toolCallRecord.put("hitCount", hits.size());
-		if (!webInsights.isEmpty()) {
-			toolCallRecord.put("webSearch", webInsights.stream().map(WebInsight::title).toList());
+		String answer = subAgent.execute(content, history, hits, tools);
+		if (!StringUtils.hasText(answer)) {
+			answer = callModel(AiPromptTemplates.generalSystemPrompt(), buildGeneralPrompt(content, history));
+		}
+		if (!StringUtils.hasText(answer)) {
+			answer = buildPlainFallback(content, hits);
 		}
 
-		String answer = generateAnswer(content, history, hits, webInsights);
+		Map<String, Object> toolRecord = new LinkedHashMap<>();
+		toolRecord.put("route", routedChainName);
+		toolRecord.put("tool", subAgent.getToolType());
+		toolRecord.put("intent", intentType.name());
+		toolRecord.put("intentConfidence", intentResult.getConfidence());
+		toolRecord.put("intentReason", intentResult.getReason());
+		toolRecord.put("query", retrievalQuery);
+		toolRecord.put("topK", aiProperties.getRagTopK());
+		toolRecord.put("hitCount", hits.size());
+		toolRecord.put("threshold", aiProperties.getRagScoreThreshold());
 
 		AiMessage assistantMessage = new AiMessage();
 		assistantMessage.setConversationId(conversationId);
 		assistantMessage.setUserId(userId);
 		assistantMessage.setRole("assistant");
+		assistantMessage.setMessageType("tool_result");
 		assistantMessage.setContent(answer);
-		assistantMessage.setReferencesJson(referencesJson);
-		assistantMessage.setToolCallsJson(toJson(toolCallRecord));
+		assistantMessage.setReferencesJson(toJson(hits));
+		assistantMessage.setToolCallsJson(toJson(toolRecord));
+		assistantMessage.setToolName(routedChainName);
+		assistantMessage.setToolArgs(toJson(Map.of("query", retrievalQuery)));
+		assistantMessage.setToolResult(toJson(Map.of("referenceCount", hits.size())));
+		assistantMessage.setModelName("spring-ai-chat");
+		assistantMessage.setPromptTokens(Math.max(0, content.length() / 4));
+		assistantMessage.setCompletionTokens(Math.max(0, answer.length() / 4));
+		assistantMessage.setTotalTokens(assistantMessage.getPromptTokens() + assistantMessage.getCompletionTokens());
+		assistantMessage.setExecuteStatus("success");
 		messageMapper.insert(assistantMessage);
 
 		if (!StringUtils.hasText(conversation.getTitle()) || "新会话".equals(conversation.getTitle())) {
@@ -163,6 +215,49 @@ public class AiChatServiceImpl implements AiChatService {
 		return toMessageVO(assistantMessage);
 	}
 
+	private Map<String, ChainSubAgent> initSubAgents() {
+		return Map.of(
+			"rag_chain",
+			new ChainSubAgent(
+				"rag_chain",
+				"spring.ai.chat",
+				(content, history, hits, tools) -> callModel(AiPromptTemplates.ragSystemPrompt(), buildUnifiedPrompt(content, history, hits))),
+			"function_calling_chain",
+			new ChainSubAgent(
+				"function_calling_chain",
+				"spring.ai.tools",
+				(content, history, hits, tools) -> callModelWithTools(
+					AiPromptTemplates.functionCallingSystemPrompt(),
+					buildUnifiedPrompt(content, history, hits),
+					tools)),
+			"general_chain",
+			new ChainSubAgent(
+				"general_chain",
+				"spring.ai.chat",
+				(content, history, hits, tools) -> callModel(
+					AiPromptTemplates.generalSystemPrompt(),
+					buildGeneralPrompt(content, history))));
+	}
+
+	private ChainSubAgent resolveSubAgent(String chainName, AiIntentType fallbackIntentType) {
+		if (StringUtils.hasText(chainName) && subAgents.containsKey(chainName)) {
+			return subAgents.get(chainName);
+		}
+		String fallbackChain = routeName(fallbackIntentType);
+		if (subAgents.containsKey(fallbackChain)) {
+			return subAgents.get(fallbackChain);
+		}
+		return subAgents.get("rag_chain");
+	}
+
+	private String routeName(AiIntentType intentType) {
+		return switch (intentType) {
+			case RAG_KNOWLEDGE -> "rag_chain";
+			case FUNCTION_CALLING -> "function_calling_chain";
+			case GENERAL_CHAT -> "general_chain";
+		};
+	}
+
 	private String decideRetrievalQuery(String content, List<AiMessage> history) {
 		StringBuilder builder = new StringBuilder(content.trim());
 		history.stream()
@@ -170,64 +265,67 @@ public class AiChatServiceImpl implements AiChatService {
 			.limit(2)
 			.forEach(message -> builder.append(" ").append(message.getContent()));
 		String merged = builder.toString();
-		return merged.length() > 120 ? merged.substring(0, 120) : merged;
+		return merged.length() > 160 ? merged.substring(0, 160) : merged;
 	}
 
-	private String generateAnswer(String userInput, List<AiMessage> history, List<AiKnowledgeHitVO> hits,
-			List<WebInsight> webInsights) {
-		if (hits.isEmpty()) {
-			return composeNoKnowledgeAnswer(userInput, history, webInsights);
-		}
-
-		String prompt = buildPrompt(userInput, history, hits, webInsights);
-		try {
-			String content = chatClient.prompt()
-				.system("你是羽球在线小程序AI助手。回答要基于但不限于知识库：优先使用知识库，若知识库无命中则可使用外部检索摘要；禁止编造事实。")
-				.user(prompt)
-				.call()
-				.content();
-			if (StringUtils.hasText(content)) {
-				return content.trim();
-			}
-		} catch (Exception ignored) {
-		}
-		return "基于知识库检索到相关内容：\n"
-			+ hits.stream().map(item -> "- " + item.getTitle()).distinct().limit(3).reduce((a, b) -> a + "\n" + b).orElse("暂无");
-	}
-
-	private String composeNoKnowledgeAnswer(String userInput, List<AiMessage> history, List<WebInsight> webInsights) {
+	private String buildUnifiedPrompt(String userInput, List<AiMessage> history, List<AiKnowledgeHitVO> hits) {
 		StringBuilder builder = new StringBuilder();
-		builder.append("平台目前没有相关知识库内容，但是我找到：\n");
-		if (webInsights.isEmpty()) {
-			builder.append("- 暂未检索到可靠外部摘要\n");
+		builder.append("【用户问题】\n").append(userInput).append("\n\n");
+		builder.append("【近期对话】\n");
+		history.stream()
+			.sorted((left, right) -> left.getCreatedAt().compareTo(right.getCreatedAt()))
+			.limit(Math.max(6, aiProperties.getChatHistoryLimit()))
+			.forEach(message -> builder.append(message.getRole()).append(": ").append(message.getContent()).append("\n"));
+		builder.append("\n【论坛知识片段】\n");
+		if (hits == null || hits.isEmpty()) {
+			builder.append("无命中片段。\n");
 		} else {
-			builder.append(webInsights.stream()
-				.limit(4)
-				.map(item -> "- " + item.title() + "：" + item.snippet())
-				.reduce((left, right) -> left + "\n" + right)
-				.orElse("- 暂无"));
-			builder.append("\n");
+			for (int index = 0; index < hits.size(); index += 1) {
+				AiKnowledgeHitVO hit = hits.get(index);
+				builder.append(index + 1)
+					.append(". 标题: ").append(hit.getTitle())
+					.append(" | 相关度: ").append(String.format("%.3f", hit.getScore()))
+					.append(" | 板块: ").append(defaultText(hit.getCategoryName(), "未知"))
+					.append(" | 标签: ").append(defaultText(hit.getTags(), "无"))
+					.append(" | 发布时间: ").append(hit.getPublishTime() == null ? "未知" : hit.getPublishTime())
+					.append("\n")
+					.append(hit.getChunkContent())
+					.append("\n\n");
+			}
 		}
-
-		String deepseekSupplement = generateDeepseekSupplement(userInput, history);
-		if (StringUtils.hasText(deepseekSupplement)) {
-			builder.append("\n补充说明（DeepSeek）：\n").append(deepseekSupplement.trim());
-		}
-		return builder.toString().trim();
+		builder.append("\n请你自行判断是否需要调用工具，以及如何融合知识片段与通用能力回答。\n");
+		return builder.toString();
 	}
 
-	private String generateDeepseekSupplement(String userInput, List<AiMessage> history) {
-		StringBuilder promptBuilder = new StringBuilder();
-		promptBuilder.append("用户问题：").append(userInput).append("\n");
-		promptBuilder.append("请基于你的通识知识给出简要补充说明，限制在220字以内，避免编造具体数据。\n");
+	private String buildGeneralPrompt(String userInput, List<AiMessage> history) {
+		StringBuilder builder = new StringBuilder();
+		builder.append("【用户问题】\n").append(userInput).append("\n\n");
+		builder.append("【近期对话】\n");
 		history.stream()
-			.filter(message -> "user".equals(message.getRole()))
-			.limit(2)
-			.forEach(message -> promptBuilder.append("历史问题：").append(message.getContent()).append("\n"));
+			.sorted((left, right) -> left.getCreatedAt().compareTo(right.getCreatedAt()))
+			.limit(Math.max(6, aiProperties.getChatHistoryLimit()))
+			.forEach(message -> builder.append(message.getRole()).append(": ").append(message.getContent()).append("\n"));
+		return builder.toString();
+	}
+
+	private String buildPlainFallback(String userInput, List<AiKnowledgeHitVO> hits) {
+		if (hits != null && !hits.isEmpty()) {
+			return "我先根据论坛知识给你一个简短回答：\n"
+				+ hits.stream()
+					.limit(3)
+					.map(item -> "- " + item.getTitle())
+					.reduce((left, right) -> left + "\n" + right)
+					.orElse("- 暂无可用结果");
+		}
+		return "我是羽毛球AI小助手，可以帮你做赛事资讯解读、训练建议、装备方向建议，"
+			+ "也能结合你的互动偏好给出个性化参考。你可以继续追问更具体的问题：例如“石宇奇是谁”“双打如何提升前三拍”。";
+	}
+
+	private String callModel(String systemPrompt, String userPrompt) {
 		try {
 			String content = chatClient.prompt()
-				.system("你是羽毛球资讯助手，请用中文给出客观、简洁的知识补充。")
-				.user(promptBuilder.toString())
+				.system(systemPrompt)
+				.user(userPrompt)
 				.call()
 				.content();
 			return StringUtils.hasText(content) ? content.trim() : "";
@@ -236,146 +334,22 @@ public class AiChatServiceImpl implements AiChatService {
 		}
 	}
 
-	private String buildPrompt(String userInput, List<AiMessage> history, List<AiKnowledgeHitVO> hits,
-			List<WebInsight> webInsights) {
-		StringBuilder builder = new StringBuilder();
-		builder.append("【用户问题】\n").append(userInput).append("\n\n");
-		builder.append("【近期对话】\n");
-		history.stream()
-			.sorted((left, right) -> left.getCreatedAt().compareTo(right.getCreatedAt()))
-			.forEach(message -> builder.append(message.getRole()).append(": ").append(message.getContent()).append("\n"));
-		builder.append("\n【检索到的知识片段】\n");
-		if (hits.isEmpty()) {
-			builder.append("无\n");
-		} else {
-			for (int index = 0; index < hits.size(); index += 1) {
-				AiKnowledgeHitVO hit = hits.get(index);
-				builder.append(index + 1)
-					.append(". ")
-					.append(hit.getTitle())
-					.append(" (score=")
-					.append(String.format("%.3f", hit.getScore()))
-					.append(")\n")
-					.append(hit.getChunkContent())
-					.append("\n");
-			}
-		}
-		builder.append("\n【外部检索摘要】\n");
-		if (webInsights.isEmpty()) {
-			builder.append("无\n");
-		} else {
-			for (int index = 0; index < webInsights.size(); index += 1) {
-				WebInsight insight = webInsights.get(index);
-				builder.append(index + 1)
-					.append(". ")
-					.append(insight.title())
-					.append("\n")
-					.append(insight.snippet())
-					.append("\n");
-			}
-		}
-		builder.append("\n请给出最终回答\n");
-		if (hits.isEmpty() && !webInsights.isEmpty()) {
-			builder.append("如果知识库无命中，回复必须以“平台目前没有相关知识库内容，但是我找到：”开头。\n");
-		}
-		return builder.toString();
-	}
-
-	private List<WebInsight> searchWebInsights(String query) {
-		String cleanQuery = StringUtils.hasText(query) ? query.trim() : "羽毛球资讯";
-		List<WebInsight> results = new ArrayList<>();
-		results.addAll(searchDuckDuckGo(cleanQuery));
-		results.addAll(searchWikipedia(cleanQuery));
-		return deduplicateWebInsights(results, 6);
-	}
-
-	private List<WebInsight> searchDuckDuckGo(String query) {
+	private String callModelWithTools(String systemPrompt, String userPrompt, Object toolObject) {
 		try {
-			String url = "https://api.duckduckgo.com/?q="
-				+ URLEncoder.encode(query + " 羽毛球", StandardCharsets.UTF_8)
-				+ "&format=json&no_html=1&skip_disambig=1";
-			HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-				.timeout(Duration.ofSeconds(8))
-				.GET()
-				.build();
-			HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-			if (response.statusCode() < 200 || response.statusCode() >= 300) {
-				return List.of();
-			}
-			Map<String, Object> payload = objectMapper.readValue(response.body(), Map.class);
-			String heading = String.valueOf(payload.getOrDefault("Heading", ""));
-			String abstractText = String.valueOf(payload.getOrDefault("AbstractText", ""));
-			if (!StringUtils.hasText(heading) || !StringUtils.hasText(abstractText)) {
-				return List.of();
-			}
-			return List.of(new WebInsight(heading.trim(), abstractText.trim()));
+			String content = chatClient.prompt()
+				.system(systemPrompt)
+				.tools(toolObject)
+				.user(userPrompt)
+				.call()
+				.content();
+			return StringUtils.hasText(content) ? content.trim() : "";
 		} catch (Exception exception) {
-			return List.of();
+			return "";
 		}
 	}
 
-	private List<WebInsight> searchWikipedia(String query) {
-		try {
-			String keyword = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8);
-			String searchUrl = "https://zh.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + keyword
-				+ "&format=json&srlimit=3";
-			HttpRequest searchRequest = HttpRequest.newBuilder(URI.create(searchUrl))
-				.timeout(Duration.ofSeconds(8))
-				.GET()
-				.build();
-			HttpResponse<String> searchResponse = httpClient.send(searchRequest, HttpResponse.BodyHandlers.ofString());
-			if (searchResponse.statusCode() < 200 || searchResponse.statusCode() >= 300) {
-				return List.of();
-			}
-			Map<String, Object> payload = objectMapper.readValue(searchResponse.body(), Map.class);
-			Map<String, Object> queryNode = (Map<String, Object>) payload.get("query");
-			if (queryNode == null || !(queryNode.get("search") instanceof List<?> searchList)) {
-				return List.of();
-			}
-			List<WebInsight> results = new ArrayList<>();
-			for (Object item : searchList) {
-				if (!(item instanceof Map<?, ?> map)) {
-					continue;
-				}
-				Object titleObj = map.get("title");
-				Object snippetObj = map.get("snippet");
-				String title = titleObj == null ? "" : String.valueOf(titleObj);
-				String snippet = snippetObj == null ? "" : String.valueOf(snippetObj)
-					.replaceAll("<[^>]+>", "")
-					.replace("&quot;", "\"")
-					.replace("&#39;", "'")
-					.trim();
-				if (StringUtils.hasText(title) && StringUtils.hasText(snippet)) {
-					results.add(new WebInsight(title, snippet));
-				}
-			}
-			return results;
-		} catch (Exception exception) {
-			return List.of();
-		}
-	}
-
-	private List<WebInsight> deduplicateWebInsights(List<WebInsight> insights, int limit) {
-		Set<String> seen = new HashSet<>();
-		List<WebInsight> result = new ArrayList<>();
-		for (WebInsight item : insights) {
-			if (item == null || !StringUtils.hasText(item.title()) || !StringUtils.hasText(item.snippet())) {
-				continue;
-			}
-			String key = item.title().trim().toLowerCase();
-			if (seen.contains(key)) {
-				continue;
-			}
-			seen.add(key);
-			result.add(item);
-			if (result.size() >= limit) {
-				break;
-			}
-		}
-		return result;
-	}
-
-	private record WebInsight(String title, String snippet) {
+	private String defaultText(String text, String fallback) {
+		return StringUtils.hasText(text) ? text : fallback;
 	}
 
 	private AiConversation requireConversation(Long userId, Long conversationId) {
@@ -421,4 +395,36 @@ public class AiChatServiceImpl implements AiChatService {
 			.createdAt(message.getCreatedAt())
 			.build();
 	}
+
+	@FunctionalInterface
+	private interface ChainExecutor {
+
+		String execute(String content, List<AiMessage> history, List<AiKnowledgeHitVO> hits, AiUserInsightTools tools);
+	}
+
+	private static class ChainSubAgent {
+
+		private final String name;
+		private final String toolType;
+		private final ChainExecutor executor;
+
+		private ChainSubAgent(String name, String toolType, ChainExecutor executor) {
+			this.name = name;
+			this.toolType = toolType;
+			this.executor = executor;
+		}
+
+		private String getName() {
+			return name;
+		}
+
+		private String getToolType() {
+			return toolType;
+		}
+
+		private String execute(String content, List<AiMessage> history, List<AiKnowledgeHitVO> hits, AiUserInsightTools tools) {
+			return executor.execute(content, history, hits, tools);
+		}
+	}
+
 }

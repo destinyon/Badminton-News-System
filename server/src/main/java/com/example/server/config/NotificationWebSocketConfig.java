@@ -1,6 +1,7 @@
 package com.example.server.config;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -14,17 +15,17 @@ import jakarta.servlet.http.HttpServletRequest;
 
 @Configuration
 @EnableWebSocket
-public class AiWebSocketConfig implements WebSocketConfigurer {
+public class NotificationWebSocketConfig implements WebSocketConfigurer {
 
-	private final WebSocketHandler aiChatWebSocketHandler;
+	private final WebSocketHandler notificationWebSocketHandler;
 
-	public AiWebSocketConfig(WebSocketHandler aiChatWebSocketHandler) {
-		this.aiChatWebSocketHandler = aiChatWebSocketHandler;
+	public NotificationWebSocketConfig(NotificationWebSocketHandler notificationWebSocketHandler) {
+		this.notificationWebSocketHandler = notificationWebSocketHandler;
 	}
 
 	@Override
 	public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-		registry.addHandler(aiChatWebSocketHandler, "/ws/app/ai-chat")
+		registry.addHandler(notificationWebSocketHandler, "/ws/app/notifications")
 			.setAllowedOriginPatterns("*")
 			.addInterceptors(userIdHandshakeInterceptor());
 	}
@@ -35,7 +36,7 @@ public class AiWebSocketConfig implements WebSocketConfigurer {
 			public boolean beforeHandshake(org.springframework.http.server.ServerHttpRequest request,
 					org.springframework.http.server.ServerHttpResponse response,
 					WebSocketHandler wsHandler,
-					java.util.Map<String, Object> attributes) {
+					Map<String, Object> attributes) {
 				String userIdText = null;
 				List<String> userIdHeaders = request.getHeaders().get("X-User-Id");
 				if (userIdHeaders != null && !userIdHeaders.isEmpty()) {

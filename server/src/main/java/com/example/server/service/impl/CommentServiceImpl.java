@@ -1,6 +1,7 @@
 package com.example.server.service.impl;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,7 @@ import com.example.server.dto.CommentQueryDTO;
 import com.example.server.dto.CommentReplyDTO;
 import com.example.server.dto.CommentUpdateDTO;
 import com.example.server.dto.MediaItemDTO;
+import com.example.server.mq.dto.UserNotifyMessageDTO;
 import com.example.server.entity.Article;
 import com.example.server.entity.Comment;
 import com.example.server.entity.CommentLike;
@@ -30,6 +32,7 @@ import com.example.server.mapper.CommentMapper;
 import com.example.server.mapper.CommentLikeMapper;
 import com.example.server.mapper.UserMapper;
 import com.example.server.service.CommentService;
+import com.example.server.mq.service.MqProducer;
 import com.example.server.vo.CommentVO;
 import com.example.server.vo.MediaItemVO;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -43,17 +46,20 @@ public class CommentServiceImpl implements CommentService {
 	private final UserMapper userMapper;
 	private final ArticleMapper articleMapper;
 	private final ObjectMapper objectMapper;
+	private final MqProducer mqProducer;
 
 	public CommentServiceImpl(CommentMapper commentMapper,
 			CommentLikeMapper commentLikeMapper,
 			UserMapper userMapper,
 			ArticleMapper articleMapper,
-			ObjectMapper objectMapper) {
+			ObjectMapper objectMapper,
+			MqProducer mqProducer) {
 		this.commentMapper = commentMapper;
 		this.commentLikeMapper = commentLikeMapper;
 		this.userMapper = userMapper;
 		this.articleMapper = articleMapper;
 		this.objectMapper = objectMapper;
+		this.mqProducer = mqProducer;
 	}
 
 	@Override
@@ -113,6 +119,18 @@ public class CommentServiceImpl implements CommentService {
 		commentMapper.insert(comment);
 		article.setCommentCount((article.getCommentCount() == null ? 0L : article.getCommentCount()) + 1);
 		articleMapper.updateById(article);
+		if (article.getAuthorUserId() != null && !article.getAuthorUserId().equals(userId)) {
+			mqProducer.sendNotify(UserNotifyMessageDTO.builder()
+				.bizType("article_comment")
+				.receiverUserId(article.getAuthorUserId())
+				.actorUserId(userId)
+				.articleId(article.getId())
+				.commentId(comment.getId())
+				.title("文章收到新评论")
+				.content("你的文章《" + article.getTitle() + "》有新评论")
+				.createdTime(LocalDateTime.now())
+				.build());
+		}
 	}
 
 	@Override
@@ -126,6 +144,7 @@ public class CommentServiceImpl implements CommentService {
 		comment.setUserId(userId);
 		comment.setParentId(parent.getId());
 		comment.setRootId(commentReplyDTO.getRootId());
+		comment.setReplyUserId(parent.getUserId());
 		comment.setContent(commentReplyDTO.getContent());
 		comment.setMediaJson(toMediaJson(commentReplyDTO.getMediaItems()));
 		comment.setLikeCount(0L);
@@ -133,6 +152,18 @@ public class CommentServiceImpl implements CommentService {
 		commentMapper.insert(comment);
 		article.setCommentCount((article.getCommentCount() == null ? 0L : article.getCommentCount()) + 1);
 		articleMapper.updateById(article);
+		if (parent.getUserId() != null && !parent.getUserId().equals(userId)) {
+			mqProducer.sendNotify(UserNotifyMessageDTO.builder()
+				.bizType("comment_reply")
+				.receiverUserId(parent.getUserId())
+				.actorUserId(userId)
+				.articleId(article.getId())
+				.commentId(comment.getId())
+				.title("你收到了评论回复")
+				.content("你在《" + article.getTitle() + "》下的评论有新回复")
+				.createdTime(LocalDateTime.now())
+				.build());
+		}
 	}
 
 	@Override
@@ -214,6 +245,19 @@ public class CommentServiceImpl implements CommentService {
 		commentLikeMapper.insert(commentLike);
 		comment.setLikeCount((comment.getLikeCount() == null ? 0L : comment.getLikeCount()) + 1);
 		commentMapper.updateById(comment);
+		if (comment.getUserId() != null && !comment.getUserId().equals(userId)) {
+			Article article = articleMapper.selectById(comment.getArticleId());
+			mqProducer.sendNotify(UserNotifyMessageDTO.builder()
+				.bizType("comment_like")
+				.receiverUserId(comment.getUserId())
+				.actorUserId(userId)
+				.articleId(comment.getArticleId())
+				.commentId(comment.getId())
+				.title("评论收到新点赞")
+				.content("你在《" + (article != null ? article.getTitle() : "文章") + "》下的评论被点赞了")
+				.createdTime(LocalDateTime.now())
+				.build());
+		}
 		return comment.getLikeCount();
 	}
 

@@ -33,6 +33,7 @@ public class AuthServiceImpl implements AuthService {
 	public LoginVO adminLogin(AdminLoginDTO adminLoginDTO) {
 		AdminUser adminUser = adminUserMapper.selectOne(new LambdaQueryWrapper<AdminUser>()
 			.eq(AdminUser::getUsername, adminLoginDTO.getUsername())
+			.in(AdminUser::getRoleCode, "ADMIN", "SUPER_ADMIN")
 			.last("limit 1"));
 		if (adminUser == null) {
 			throw new BusinessException(ResultCode.UNAUTHORIZED, "admin user does not exist");
@@ -59,6 +60,7 @@ public class AuthServiceImpl implements AuthService {
 	public AdminInfoVO getCurrentAdminInfo(String username) {
 		AdminUser adminUser = adminUserMapper.selectOne(new LambdaQueryWrapper<AdminUser>()
 			.eq(AdminUser::getUsername, username)
+			.in(AdminUser::getRoleCode, "ADMIN", "SUPER_ADMIN")
 			.last("limit 1"));
 		if (adminUser == null) {
 			throw new BusinessException(ResultCode.NOT_FOUND, "admin user not found");

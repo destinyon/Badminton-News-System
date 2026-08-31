@@ -25,5 +25,13 @@ public class AiKnowledgeDocument extends BaseEntity {
 
 	private String content;
 
+	private Integer chunkSize;
+
+	private Integer chunkOverlap;
+
+	private String embeddingModel;
+
+	private Integer vectorDimension;
+
 	private Integer status;
 }

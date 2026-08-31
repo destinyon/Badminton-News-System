@@ -9,7 +9,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-@TableName("news_category")
+@TableName("article_category")
 public class Category extends BaseEntity {
 
 	@TableId(type = IdType.AUTO)

@@ -5,6 +5,7 @@
     "pages/category/index",
     "pages/favorites/index",
     "pages/mine/index",
+    "pages/notifications/index",
     "pages/publish/index",
     "pages/mine-comments/index",
     "pages/mine-submissions/index",

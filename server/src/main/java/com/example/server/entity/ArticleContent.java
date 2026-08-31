@@ -2,6 +2,8 @@ package com.example.server.entity;
 
 import java.time.LocalDateTime;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -10,7 +12,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-@TableName("news_article_content")
+@TableName("article_content")
 public class ArticleContent {
 
 	@TableId
@@ -24,7 +26,9 @@ public class ArticleContent {
 
 	private String attachmentsJson;
 
+	@TableField(value = "create_time", fill = FieldFill.INSERT)
 	private LocalDateTime createdAt;
 
+	@TableField(value = "update_time", fill = FieldFill.INSERT_UPDATE)
 	private LocalDateTime updatedAt;
 }

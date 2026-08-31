@@ -237,6 +237,47 @@ function getMySubmissions(pageNum = 1, pageSize = 10) {
   })
 }
 
+function getMyNotifications(pageNum = 1, pageSize = 20) {
+  return request({
+    url: `/api/app/notifications?pageNum=${pageNum}&pageSize=${pageSize}`
+  })
+}
+
+function getNotificationUnreadCountCached() {
+  try {
+    const app = getApp()
+    if (app && app.globalData && typeof app.globalData.notificationUnreadCount === 'number') {
+      return Promise.resolve(app.globalData.notificationUnreadCount)
+    }
+  } catch (error) {
+  }
+  const cached = wx.getStorageSync('notificationUnreadCount')
+  if (typeof cached === 'number') {
+    return Promise.resolve(cached)
+  }
+  return getNotificationUnreadCount().catch(() => 0)
+}
+
+function getNotificationUnreadCount() {
+  return request({
+    url: '/api/app/notifications/unread-count'
+  })
+}
+
+function markNotificationRead(id) {
+  return request({
+    url: `/api/app/notifications/${id}/read`,
+    method: 'PUT'
+  })
+}
+
+function markAllNotificationsRead() {
+  return request({
+    url: '/api/app/notifications/read-all',
+    method: 'PUT'
+  })
+}
+
 function createAiConversation(title = '') {
   return request({
     url: '/api/app/ai/conversations',
@@ -301,6 +342,11 @@ module.exports = {
   updateSubmission,
   deleteSubmission,
   getMySubmissions,
+  getMyNotifications,
+  getNotificationUnreadCount,
+  getNotificationUnreadCountCached,
+  markNotificationRead,
+  markAllNotificationsRead,
   createAiConversation,
   getAiConversations,
   getAiMessages,

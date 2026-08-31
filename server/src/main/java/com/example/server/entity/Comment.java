@@ -9,7 +9,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-@TableName("news_comment")
+@TableName("comment")
 public class Comment extends BaseEntity {
 
 	@TableId(type = IdType.AUTO)
@@ -22,6 +22,8 @@ public class Comment extends BaseEntity {
 	private Long parentId;
 
 	private Long rootId;
+
+	private Long replyUserId;
 
 	private String content;
 

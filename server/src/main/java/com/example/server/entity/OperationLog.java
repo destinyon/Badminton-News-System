@@ -2,6 +2,7 @@ package com.example.server.entity;
 
 import java.time.LocalDateTime;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
@@ -31,5 +32,6 @@ public class OperationLog {
 
 	private Integer resultCode;
 
+	@TableField("create_time")
 	private LocalDateTime createdAt;
 }

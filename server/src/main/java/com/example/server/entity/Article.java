@@ -3,6 +3,7 @@ package com.example.server.entity;
 import java.time.LocalDateTime;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -11,7 +12,7 @@ import lombok.Setter;
 
 @Getter
 @Setter
-@TableName("news_article")
+@TableName("articles")
 public class Article extends BaseEntity {
 
 	@TableId(type = IdType.AUTO)
@@ -19,15 +20,20 @@ public class Article extends BaseEntity {
 
 	private Long categoryId;
 
+	private Long authorUserId;
+
 	private String title;
 
+	@TableField("cover")
+	private String coverUrl;
+
 	private String summary;
+
+	private String content;
 
 	private String tags;
 
 	private Integer coverType;
-
-	private String coverUrl;
 
 	private String authorName;
 

@@ -1,0 +1,27 @@
+<view class="page">
+  <view class="card top-actions">
+    <text class="title">消息盒子</text>
+    <button class="mini-btn" bindtap="markAllRead" disabled="{{!unreadCount}}">全部已读</button>
+  </view>
+
+  <view class="card unread-summary">
+    <text class="summary-label">未读消息</text>
+    <text class="summary-value">{{unreadCount}}</text>
+  </view>
+
+  <block wx:if="{{list.length}}">
+    <view class="card notify-item" wx:for="{{list}}" wx:key="id" data-id="{{item.id}}" data-article-id="{{item.articleId}}" bindtap="handleNotifyTap">
+      <view class="notify-head">
+        <view class="notify-title-row">
+          <text class="notify-title">{{item.title || '新通知'}}</text>
+          <view wx:if="{{item.readStatus === 0}}" class="notify-dot"></view>
+        </view>
+        <text class="notify-time">{{item.timeText}}</text>
+      </view>
+      <text class="notify-content">{{item.content || ''}}</text>
+      <text class="notify-tag">{{item.bizTypeText}}</text>
+    </view>
+  </block>
+
+  <view wx:if="{{!list.length && !loading}}" class="empty">暂无消息</view>
+</view>

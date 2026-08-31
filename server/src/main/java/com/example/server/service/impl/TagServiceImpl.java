@@ -102,21 +102,21 @@ public class TagServiceImpl implements TagService {
 			}
 			try {
 				jdbcTemplate.execute("""
-					CREATE TABLE IF NOT EXISTS news_tag (
+					CREATE TABLE IF NOT EXISTS article_tags (
 						id BIGINT NOT NULL AUTO_INCREMENT COMMENT 'Primary key',
 						name VARCHAR(64) NOT NULL COMMENT 'Tag name',
 						sort_no INT NOT NULL DEFAULT 0 COMMENT 'Sort order',
 						status TINYINT NOT NULL DEFAULT 1 COMMENT '1 enabled 0 disabled',
-						created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Created time',
-						updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Updated time',
+						create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'Created time',
+						update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT 'Updated time',
 						deleted TINYINT NOT NULL DEFAULT 0 COMMENT 'Logical delete flag',
 						PRIMARY KEY (id),
-						UNIQUE KEY uk_news_tag_name (name)
+						UNIQUE KEY uk_article_tags_name (name)
 					) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='News tag table'
 				""");
 
 				jdbcTemplate.batchUpdate(
-					"INSERT IGNORE INTO news_tag(name, sort_no, status, deleted) VALUES (?, ?, 1, 0)",
+					"INSERT IGNORE INTO article_tags(name, sort_no, status, deleted) VALUES (?, ?, 1, 0)",
 					List.of(
 						new Object[] { "全英公开赛", 1 },
 						new Object[] { "石宇奇", 2 },

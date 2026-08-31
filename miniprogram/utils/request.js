@@ -1,7 +1,22 @@
-const app = getApp()
+function getSafeApp() {
+  try {
+    const app = getApp()
+    return app && app.globalData ? app : null
+  } catch (error) {
+    return null
+  }
+}
+
+function getBaseUrl() {
+  const app = getSafeApp()
+  if (app && app.globalData && app.globalData.baseUrl) {
+    return app.globalData.baseUrl
+  }
+  return wx.getStorageSync('baseUrl') || 'http://127.0.0.1:8081'
+}
 
 function buildUrl(url) {
-  return `${app.globalData.baseUrl}${url}`
+  return `${getBaseUrl()}${url}`
 }
 
 function resolveUrl(url) {
@@ -15,13 +30,15 @@ function resolveUrl(url) {
     return `https:${url}`
   }
 
-  return url.startsWith('/') ? `${app.globalData.baseUrl}${url}` : `${app.globalData.baseUrl}/${url}`
+  const baseUrl = getBaseUrl()
+  return url.startsWith('/') ? `${baseUrl}${url}` : `${baseUrl}/${url}`
 }
 
 function request({ url, method = 'GET', data, header = {} }) {
   return new Promise((resolve, reject) => {
+    const app = getSafeApp()
     const headers = { ...header }
-    const userId = app.globalData.userId || wx.getStorageSync('userProfile')?.id
+    const userId = (app && app.globalData ? app.globalData.userId : null) || wx.getStorageSync('userProfile')?.id
 
     if (userId) {
       headers['X-User-Id'] = userId
@@ -53,8 +70,9 @@ function request({ url, method = 'GET', data, header = {} }) {
 
 function upload({ url, filePath, name = 'file', formData = {}, header = {} }) {
   return new Promise((resolve, reject) => {
+    const app = getSafeApp()
     const headers = { ...header }
-    const userId = app.globalData.userId || wx.getStorageSync('userProfile')?.id
+    const userId = (app && app.globalData ? app.globalData.userId : null) || wx.getStorageSync('userProfile')?.id
 
     if (userId) {
       headers['X-User-Id'] = userId

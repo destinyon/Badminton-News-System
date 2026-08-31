@@ -1,5 +1,6 @@
 package com.example.server.service.impl;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -23,45 +25,98 @@ import com.example.server.common.ResultCode;
 import com.example.server.dto.ArticleAddDTO;
 import com.example.server.dto.ArticleQueryDTO;
 import com.example.server.dto.ArticleUpdateDTO;
+import com.example.server.dto.MediaItemDTO;
+import com.example.server.dto.SubmissionAddDTO;
+import com.example.server.dto.SubmissionUpdateDTO;
 import com.example.server.entity.Article;
 import com.example.server.entity.ArticleContent;
+import com.example.server.entity.ArticleTagRel;
 import com.example.server.entity.Category;
+import com.example.server.entity.Tag;
+import com.example.server.entity.User;
+import com.example.server.entity.UserProfile;
 import com.example.server.exception.BusinessException;
 import com.example.server.mapper.ArticleContentMapper;
 import com.example.server.mapper.ArticleMapper;
+import com.example.server.mapper.ArticleTagRelMapper;
 import com.example.server.mapper.CategoryMapper;
+import com.example.server.mapper.TagMapper;
+import com.example.server.mapper.UserMapper;
+import com.example.server.mapper.UserProfileMapper;
+import com.example.server.model.ArticleSearchResult;
 import com.example.server.service.ArticleService;
+import com.example.server.service.ArticleSearchService;
+import com.example.server.mq.dto.ArticleMetricMessageDTO;
+import com.example.server.mq.dto.UserNotifyMessageDTO;
+import com.example.server.mq.service.MqProducer;
 import com.example.server.vo.ArticleDetailVO;
 import com.example.server.vo.ArticleListVO;
+import com.example.server.vo.MediaItemVO;
+import com.example.server.vo.SubmissionVO;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Service
 public class ArticleServiceImpl implements ArticleService {
 
 	private static final int STATUS_PUBLISHED = 1;
 	private static final int STATUS_OFFLINE = 2;
+	private static final int STATUS_PENDING = 0;
+	private static final int ARTICLE_COVER_SINGLE = 1;
+	private static final int ARTICLE_COVER_NONE = 3;
+	private static final int ARTICLE_CONTENT_RICH_TEXT = 1;
 	private static final double HOT_SCORE_HOT_FLAG_BOOST = 100D;
 	private static final double HOT_SCORE_VIEW_WEIGHT = 1D;
 	private static final double HOT_SCORE_FAVORITE_WEIGHT = 8D;
 	private static final double HOT_SCORE_LIKE_WEIGHT = 5D;
 	private static final double HOT_SCORE_SHARE_WEIGHT = 10D;
+	private static final String SUBMISSION_SOURCE = "用户投稿";
 
 	private final ArticleMapper articleMapper;
 	private final ArticleContentMapper articleContentMapper;
+	private final ArticleTagRelMapper articleTagRelMapper;
+	private final TagMapper tagMapper;
 	private final CategoryMapper categoryMapper;
+	private final UserMapper userMapper;
+	private final UserProfileMapper userProfileMapper;
 	private final StringRedisTemplate stringRedisTemplate;
+	private final MqProducer mqProducer;
+	private final ObjectMapper objectMapper;
+	private final ArticleSearchService articleSearchService;
+	private final ArticleSearchIndexService articleSearchIndexService;
 
 	public ArticleServiceImpl(ArticleMapper articleMapper,
 			ArticleContentMapper articleContentMapper,
+			ArticleTagRelMapper articleTagRelMapper,
+			TagMapper tagMapper,
 			CategoryMapper categoryMapper,
-			StringRedisTemplate stringRedisTemplate) {
+			UserMapper userMapper,
+			UserProfileMapper userProfileMapper,
+			StringRedisTemplate stringRedisTemplate,
+			MqProducer mqProducer,
+			ObjectMapper objectMapper,
+			ArticleSearchService articleSearchService,
+			ArticleSearchIndexService articleSearchIndexService) {
 		this.articleMapper = articleMapper;
 		this.articleContentMapper = articleContentMapper;
+		this.articleTagRelMapper = articleTagRelMapper;
+		this.tagMapper = tagMapper;
 		this.categoryMapper = categoryMapper;
+		this.userMapper = userMapper;
+		this.userProfileMapper = userProfileMapper;
 		this.stringRedisTemplate = stringRedisTemplate;
+		this.mqProducer = mqProducer;
+		this.objectMapper = objectMapper;
+		this.articleSearchService = articleSearchService;
+		this.articleSearchIndexService = articleSearchIndexService;
 	}
 
 	@Override
 	public PageResult<ArticleListVO> pageQuery(ArticleQueryDTO articleQueryDTO) {
+		PageResult<ArticleListVO> esResult = queryByElasticsearch(articleQueryDTO, false);
+		if (esResult != null) {
+			return esResult;
+		}
 		Page<Article> page = new Page<>(articleQueryDTO.getPageNum(), articleQueryDTO.getPageSize());
 		LambdaQueryWrapper<Article> wrapper = new LambdaQueryWrapper<Article>()
 			.eq(StringUtils.hasText(articleQueryDTO.getAuthorName()), Article::getAuthorName, articleQueryDTO.getAuthorName())
@@ -71,15 +126,20 @@ public class ArticleServiceImpl implements ArticleService {
 		applyKeywordFilter(wrapper, articleQueryDTO.getKeyword());
 		applyTagFilter(wrapper, articleQueryDTO.getTag());
 		Page<Article> result = articleMapper.selectPage(page, wrapper);
+		Map<Long, String> tagMap = buildArticleTagMap(result.getRecords().stream().map(Article::getId).toList());
 
 		List<ArticleListVO> records = result.getRecords().stream()
-			.map(this::toListVO)
+			.map(article -> toListVO(article, tagMap.get(article.getId())))
 			.toList();
 		return new PageResult<>(result.getTotal(), result.getCurrent(), result.getSize(), records);
 	}
 
 	@Override
 	public PageResult<ArticleListVO> pagePublishedArticles(ArticleQueryDTO articleQueryDTO) {
+		PageResult<ArticleListVO> esResult = queryByElasticsearch(articleQueryDTO, true);
+		if (esResult != null) {
+			return esResult;
+		}
 		Page<Article> page = new Page<>(articleQueryDTO.getPageNum(), articleQueryDTO.getPageSize());
 		LambdaQueryWrapper<Article> wrapper = new LambdaQueryWrapper<Article>()
 			.eq(StringUtils.hasText(articleQueryDTO.getAuthorName()), Article::getAuthorName, articleQueryDTO.getAuthorName())
@@ -89,9 +149,10 @@ public class ArticleServiceImpl implements ArticleService {
 		applyKeywordFilter(wrapper, articleQueryDTO.getKeyword());
 		applyTagFilter(wrapper, articleQueryDTO.getTag());
 		Page<Article> result = articleMapper.selectPage(page, wrapper);
+		Map<Long, String> tagMap = buildArticleTagMap(result.getRecords().stream().map(Article::getId).toList());
 
 		List<ArticleListVO> records = result.getRecords().stream()
-			.map(this::toListVO)
+			.map(article -> toListVO(article, tagMap.get(article.getId())))
 			.toList();
 		return new PageResult<>(result.getTotal(), result.getCurrent(), result.getSize(), records);
 	}
@@ -101,40 +162,38 @@ public class ArticleServiceImpl implements ArticleService {
 		if (limit <= 0) {
 			return List.of();
 		}
-
-		ensureLikeRanksInitialized();
-		Set<String> rankedIds = stringRedisTemplate.opsForZSet()
-			.reverseRange(RedisKeyConstants.ARTICLE_LIKE_RANK_ZSET, 0, Math.max(limit - 1L, 0L));
-		if (rankedIds == null || rankedIds.isEmpty()) {
-			return List.of();
+		String cacheKey = RedisKeyConstants.HOT_ARTICLE_LIST_PREFIX + limit;
+		List<ArticleListVO> cached = getCachedHotArticles(cacheKey);
+		if (cached != null) {
+			return cached;
 		}
 
-		List<Long> articleIds = rankedIds.stream()
-			.map(Long::valueOf)
+		List<Article> articles = articleMapper.selectList(new LambdaQueryWrapper<Article>()
+			.eq(Article::getStatus, STATUS_PUBLISHED)
+			.orderByDesc(Article::getIsHot,
+				Article::getLikeCount,
+				Article::getFavoriteCount,
+				Article::getViewCount,
+				Article::getShareCount,
+				Article::getPublishTime,
+				Article::getUpdatedAt)
+			.last("limit " + limit));
+		Map<Long, String> tagMap = buildArticleTagMap(articles.stream().map(Article::getId).toList());
+		List<ArticleListVO> result = articles.stream()
+			.map(article -> toListVO(article, tagMap.get(article.getId())))
 			.toList();
-		Map<Long, Article> articleMap = articleMapper.selectBatchIds(articleIds).stream()
-			.filter(article -> article.getStatus() != null && article.getStatus() == STATUS_PUBLISHED)
-			.collect(Collectors.toMap(Article::getId, article -> article));
-
-		List<ArticleListVO> result = new ArrayList<>();
-		for (Long articleId : articleIds) {
-			Article article = articleMap.get(articleId);
-			if (article != null) {
-				result.add(toListVO(article));
-			}
-		}
+		cacheHotArticles(cacheKey, result);
 		return result;
 	}
 
 	@Override
 	public List<ArticleListVO> listLatestArticles(int limit) {
-		return articleMapper.selectList(new LambdaQueryWrapper<Article>()
+		List<Article> articles = articleMapper.selectList(new LambdaQueryWrapper<Article>()
 			.eq(Article::getStatus, STATUS_PUBLISHED)
 			.orderByDesc(Article::getPublishTime, Article::getUpdatedAt)
-			.last("limit " + limit))
-			.stream()
-			.map(this::toListVO)
-			.toList();
+			.last("limit " + limit));
+		Map<Long, String> tagMap = buildArticleTagMap(articles.stream().map(Article::getId).toList());
+		return articles.stream().map(article -> toListVO(article, tagMap.get(article.getId()))).toList();
 	}
 
 	@Override
@@ -146,7 +205,7 @@ public class ArticleServiceImpl implements ArticleService {
 	public ArticleDetailVO getDetail(Long id, Long currentUserId) {
 		Article article = requireArticle(id);
 		ArticleContent content = articleContentMapper.selectById(id);
-		return toDetailVO(article, content, currentUserId);
+		return toDetailVO(article, content, currentUserId, resolveArticleTags(article));
 	}
 
 	@Override
@@ -158,7 +217,7 @@ public class ArticleServiceImpl implements ArticleService {
 	public ArticleDetailVO getPublishedDetail(Long id, Long currentUserId) {
 		Article article = requirePublishedArticle(id);
 		ArticleContent content = articleContentMapper.selectById(id);
-		return toDetailVO(article, content, currentUserId);
+		return toDetailVO(article, content, currentUserId, resolveArticleTags(article));
 	}
 
 	@Override
@@ -168,8 +227,7 @@ public class ArticleServiceImpl implements ArticleService {
 		initializeCounterIfAbsent(RedisKeyConstants.ARTICLE_VIEW_PREFIX + id, article.getViewCount());
 		incrementHotScore(article.getId(), HOT_SCORE_VIEW_WEIGHT);
 		stringRedisTemplate.opsForValue().increment(RedisKeyConstants.ARTICLE_VIEW_PREFIX + id);
-		article.setViewCount((article.getViewCount() == null ? 0L : article.getViewCount()) + 1);
-		articleMapper.updateById(article);
+		sendMetricEvent(id, null, 1L, 0L, 0L, 0L);
 	}
 
 	@Override
@@ -179,6 +237,7 @@ public class ArticleServiceImpl implements ArticleService {
 		initializeCounterIfAbsent(RedisKeyConstants.ARTICLE_SHARE_PREFIX + id, article.getShareCount());
 		incrementCounter(RedisKeyConstants.ARTICLE_SHARE_PREFIX + id, 1L);
 		incrementHotScore(article.getId(), HOT_SCORE_SHARE_WEIGHT);
+		sendMetricEvent(id, null, 0L, 0L, 0L, 1L);
 		return getShareCount(id);
 	}
 
@@ -192,6 +251,18 @@ public class ArticleServiceImpl implements ArticleService {
 			incrementCounter(RedisKeyConstants.ARTICLE_LIKE_PREFIX + articleId, 1L);
 			incrementLikeRank(articleId, 1D);
 			incrementHotScore(articleId, HOT_SCORE_LIKE_WEIGHT);
+			sendMetricEvent(articleId, userId, 0L, 0L, 1L, 0L);
+					if (article.getAuthorUserId() != null && !article.getAuthorUserId().equals(userId)) {
+						mqProducer.sendNotify(UserNotifyMessageDTO.builder()
+					.bizType("article_like")
+					.receiverUserId(article.getAuthorUserId())
+					.actorUserId(userId)
+					.articleId(articleId)
+					.title("文章收到新点赞")
+					.content("你的文章《" + article.getTitle() + "》被点赞了")
+					.createdTime(LocalDateTime.now())
+					.build());
+			}
 		}
 		return getLikeCount(articleId);
 	}
@@ -206,6 +277,7 @@ public class ArticleServiceImpl implements ArticleService {
 			decrementCounter(RedisKeyConstants.ARTICLE_LIKE_PREFIX + articleId, 1L);
 			incrementLikeRank(articleId, -1D);
 			incrementHotScore(articleId, -HOT_SCORE_LIKE_WEIGHT);
+			sendMetricEvent(articleId, userId, 0L, 0L, -1L, 0L);
 		}
 		return getLikeCount(articleId);
 	}
@@ -235,12 +307,17 @@ public class ArticleServiceImpl implements ArticleService {
 		article.setShareCount(0L);
 		article.setCommentCount(0L);
 		articleMapper.insert(article);
+		syncArticleTagRelations(article.getId(), articleAddDTO.getTags());
 		syncRedisMetrics(article);
+		clearHotArticleCache();
 
 		ArticleContent content = new ArticleContent();
 		applyContent(content, article.getId(), articleAddDTO.getContentHtml(), articleAddDTO.getContentText(),
 			articleAddDTO.getVideoUrl(), articleAddDTO.getAttachmentsJson());
 		articleContentMapper.insert(content);
+		if (article.getStatus() != null && article.getStatus() == STATUS_PUBLISHED) {
+			articleSearchIndexService.upsertArticle(article);
+		}
 	}
 
 	@Override
@@ -253,7 +330,9 @@ public class ArticleServiceImpl implements ArticleService {
 			article.setPublishTime(LocalDateTime.now());
 		}
 		articleMapper.updateById(article);
+		syncArticleTagRelations(id, articleUpdateDTO.getTags());
 		syncRedisMetrics(article);
+		clearHotArticleCache();
 
 		ArticleContent content = articleContentMapper.selectById(id);
 		if (content == null) {
@@ -266,6 +345,11 @@ public class ArticleServiceImpl implements ArticleService {
 				articleUpdateDTO.getVideoUrl(), articleUpdateDTO.getAttachmentsJson());
 			articleContentMapper.updateById(content);
 		}
+		if (article.getStatus() != null && article.getStatus() == STATUS_PUBLISHED) {
+			articleSearchIndexService.upsertArticle(article);
+		} else {
+			articleSearchIndexService.removeArticle(id);
+		}
 	}
 
 	@Override
@@ -274,7 +358,10 @@ public class ArticleServiceImpl implements ArticleService {
 		Article article = requireArticle(id);
 		articleMapper.deleteById(id);
 		articleContentMapper.deleteById(id);
+		articleTagRelMapper.delete(new LambdaQueryWrapper<ArticleTagRel>().eq(ArticleTagRel::getArticleId, id));
 		removeRedisMetrics(article.getId());
+		clearHotArticleCache();
+		articleSearchIndexService.removeArticle(id);
 	}
 
 	@Override
@@ -285,6 +372,8 @@ public class ArticleServiceImpl implements ArticleService {
 		article.setPublishTime(LocalDateTime.now());
 		articleMapper.updateById(article);
 		syncRedisMetrics(article);
+		clearHotArticleCache();
+		articleSearchIndexService.upsertArticle(article);
 	}
 
 	@Override
@@ -294,6 +383,8 @@ public class ArticleServiceImpl implements ArticleService {
 		article.setStatus(STATUS_OFFLINE);
 		articleMapper.updateById(article);
 		stringRedisTemplate.opsForZSet().remove(RedisKeyConstants.ARTICLE_HOT_SCORE_ZSET, String.valueOf(id));
+		clearHotArticleCache();
+		articleSearchIndexService.removeArticle(id);
 	}
 
 	@Override
@@ -302,6 +393,7 @@ public class ArticleServiceImpl implements ArticleService {
 		Article article = requireArticle(id);
 		article.setIsTop(1);
 		articleMapper.updateById(article);
+		clearHotArticleCache();
 	}
 
 	@Override
@@ -310,6 +402,7 @@ public class ArticleServiceImpl implements ArticleService {
 		Article article = requireArticle(id);
 		article.setIsTop(0);
 		articleMapper.updateById(article);
+		clearHotArticleCache();
 	}
 
 	private void applyArticle(Article article, ArticleAddDTO dto) {
@@ -324,6 +417,42 @@ public class ArticleServiceImpl implements ArticleService {
 		article.setStatus(dto.getStatus());
 		article.setIsTop(dto.getIsTop());
 		article.setIsHot(dto.getIsHot());
+	}
+
+	private PageResult<ArticleListVO> queryByElasticsearch(ArticleQueryDTO articleQueryDTO, boolean publishedOnly) {
+		if (!StringUtils.hasText(articleQueryDTO.getKeyword()) || StringUtils.hasText(articleQueryDTO.getTag())) {
+			return null;
+		}
+		Integer status = publishedOnly ? STATUS_PUBLISHED : articleQueryDTO.getStatus();
+		ArticleSearchResult searchResult = articleSearchService.searchArticleIds(
+			articleQueryDTO.getKeyword(),
+			articleQueryDTO.getTag(),
+			articleQueryDTO.getCategoryId(),
+			articleQueryDTO.getAuthorName(),
+			status,
+			articleQueryDTO.getPageNum(),
+			articleQueryDTO.getPageSize());
+		if (searchResult.articleIds().isEmpty()) {
+			return null;
+		}
+
+		List<Article> records = articleMapper.selectList(new LambdaQueryWrapper<Article>()
+			.in(Article::getId, searchResult.articleIds()));
+		if (records.isEmpty()) {
+			return null;
+		}
+		Map<Long, Article> articleMap = records.stream()
+			.collect(Collectors.toMap(Article::getId, item -> item, (left, right) -> left));
+		List<Article> ordered = searchResult.articleIds().stream()
+			.map(articleMap::get)
+			.filter(Objects::nonNull)
+			.toList();
+
+		Map<Long, String> tagMap = buildArticleTagMap(ordered.stream().map(Article::getId).toList());
+		List<ArticleListVO> data = ordered.stream()
+			.map(article -> toListVO(article, tagMap.get(article.getId())))
+			.toList();
+		return new PageResult<>(searchResult.total(), articleQueryDTO.getPageNum(), articleQueryDTO.getPageSize(), data);
 	}
 
 	private void applyArticle(Article article, ArticleUpdateDTO dto) {
@@ -377,14 +506,14 @@ public class ArticleServiceImpl implements ArticleService {
 		return article;
 	}
 
-	private ArticleListVO toListVO(Article article) {
+	private ArticleListVO toListVO(Article article, String tags) {
 		ArticleMetrics metrics = resolveMetrics(article);
 		return ArticleListVO.builder()
 			.id(article.getId())
 			.categoryId(article.getCategoryId())
 			.title(article.getTitle())
 			.summary(article.getSummary())
-			.tags(article.getTags())
+			.tags(tags)
 			.coverUrl(article.getCoverUrl())
 			.authorName(article.getAuthorName())
 			.sourceName(article.getSourceName())
@@ -401,14 +530,14 @@ public class ArticleServiceImpl implements ArticleService {
 			.build();
 	}
 
-	private ArticleDetailVO toDetailVO(Article article, ArticleContent content, Long currentUserId) {
+	private ArticleDetailVO toDetailVO(Article article, ArticleContent content, Long currentUserId, String tags) {
 		ArticleMetrics metrics = resolveMetrics(article);
 		return ArticleDetailVO.builder()
 			.id(article.getId())
 			.categoryId(article.getCategoryId())
 			.title(article.getTitle())
 			.summary(article.getSummary())
-			.tags(article.getTags())
+			.tags(tags)
 			.coverType(article.getCoverType())
 			.coverUrl(article.getCoverUrl())
 			.authorName(article.getAuthorName())
@@ -442,6 +571,35 @@ public class ArticleServiceImpl implements ArticleService {
 		articleMapper.selectList(new LambdaQueryWrapper<Article>()
 			.eq(Article::getStatus, STATUS_PUBLISHED))
 			.forEach(this::syncRedisMetrics);
+	}
+
+	private List<ArticleListVO> getCachedHotArticles(String cacheKey) {
+		String cachedJson = stringRedisTemplate.opsForValue().get(cacheKey);
+		if (!StringUtils.hasText(cachedJson)) {
+			return null;
+		}
+		try {
+			return objectMapper.readValue(cachedJson, new TypeReference<List<ArticleListVO>>() {
+			});
+		} catch (Exception exception) {
+			stringRedisTemplate.delete(cacheKey);
+			return null;
+		}
+	}
+
+	private void cacheHotArticles(String cacheKey, List<ArticleListVO> result) {
+		try {
+			stringRedisTemplate.opsForValue().set(cacheKey, objectMapper.writeValueAsString(result), 120, TimeUnit.SECONDS);
+		} catch (Exception exception) {
+			// Ignore cache serialization failure to keep query path available.
+		}
+	}
+
+	private void clearHotArticleCache() {
+		Set<String> keys = stringRedisTemplate.keys(RedisKeyConstants.HOT_ARTICLE_LIST_PREFIX + "*");
+		if (keys != null && !keys.isEmpty()) {
+			stringRedisTemplate.delete(keys);
+		}
 	}
 
 	private void ensureLikeRanksInitialized() {
@@ -570,6 +728,84 @@ public class ArticleServiceImpl implements ArticleService {
 		return normalized.isEmpty() ? null : String.join(",", normalized);
 	}
 
+	private List<String> parseTagNames(String rawTags) {
+		if (!StringUtils.hasText(rawTags)) {
+			return List.of();
+		}
+		return java.util.Arrays.stream(rawTags.split("[,，\\n\\r\\t]+"))
+			.map(String::trim)
+			.filter(StringUtils::hasText)
+			.distinct()
+			.limit(8)
+			.toList();
+	}
+
+	private void syncArticleTagRelations(Long articleId, String rawTags) {
+		List<String> tagNames = parseTagNames(rawTags);
+		articleTagRelMapper.delete(new LambdaQueryWrapper<ArticleTagRel>().eq(ArticleTagRel::getArticleId, articleId));
+		if (tagNames.isEmpty()) {
+			return;
+		}
+		List<Long> tagIds = resolveTagIds(tagNames);
+		for (Long tagId : tagIds) {
+			ArticleTagRel rel = new ArticleTagRel();
+			rel.setArticleId(articleId);
+			rel.setTagId(tagId);
+			articleTagRelMapper.insert(rel);
+		}
+	}
+
+	private List<Long> resolveTagIds(List<String> tagNames) {
+		List<Tag> existing = tagMapper.selectList(new LambdaQueryWrapper<Tag>().in(Tag::getName, tagNames));
+		Map<String, Long> tagIdMap = existing.stream().collect(Collectors.toMap(Tag::getName, Tag::getId, (left, right) -> left));
+		for (String tagName : tagNames) {
+			if (tagIdMap.containsKey(tagName)) {
+				continue;
+			}
+			Tag tag = new Tag();
+			tag.setName(tagName);
+			tag.setSortNo(0);
+			tag.setStatus(1);
+			tagMapper.insert(tag);
+			tagIdMap.put(tagName, tag.getId());
+		}
+		return tagNames.stream().map(tagIdMap::get).filter(Objects::nonNull).toList();
+	}
+
+	private Map<Long, String> buildArticleTagMap(List<Long> articleIds) {
+		if (articleIds == null || articleIds.isEmpty()) {
+			return Map.of();
+		}
+		List<ArticleTagRel> relations = articleTagRelMapper.selectList(new LambdaQueryWrapper<ArticleTagRel>()
+			.in(ArticleTagRel::getArticleId, articleIds)
+			.orderByAsc(ArticleTagRel::getId));
+		if (relations.isEmpty()) {
+			return Map.of();
+		}
+		List<Long> tagIds = relations.stream().map(ArticleTagRel::getTagId).distinct().toList();
+		Map<Long, String> tagNameMap = tagMapper.selectBatchIds(tagIds).stream()
+			.collect(Collectors.toMap(Tag::getId, Tag::getName, (left, right) -> left));
+		Map<Long, List<String>> grouped = new HashMap<>();
+		for (ArticleTagRel rel : relations) {
+			String tagName = tagNameMap.get(rel.getTagId());
+			if (!StringUtils.hasText(tagName)) {
+				continue;
+			}
+			grouped.computeIfAbsent(rel.getArticleId(), key -> new ArrayList<>()).add(tagName);
+		}
+		Map<Long, String> result = new HashMap<>();
+		for (Map.Entry<Long, List<String>> entry : grouped.entrySet()) {
+			result.put(entry.getKey(), String.join(",", entry.getValue()));
+		}
+		return result;
+	}
+
+	private String resolveArticleTags(Article article) {
+		Map<Long, String> tagMap = buildArticleTagMap(List.of(article.getId()));
+		String tags = tagMap.get(article.getId());
+		return StringUtils.hasText(tags) ? tags : article.getTags();
+	}
+
 	private void applyKeywordFilter(LambdaQueryWrapper<Article> wrapper, String keyword) {
 		if (!StringUtils.hasText(keyword)) {
 			return;
@@ -581,13 +817,119 @@ public class ArticleServiceImpl implements ArticleService {
 			.or()
 			.like(Article::getSummary, trimmedKeyword)
 			.or()
-			.like(Article::getTags, trimmedKeyword)
+			.apply("EXISTS (SELECT 1 FROM article_tag_rel atr JOIN article_tags t ON t.id = atr.tag_id AND t.deleted = 0 WHERE atr.article_id = articles.id AND t.name LIKE {0})", contentKeyword)
 			.or()
 			.like(Article::getAuthorName, trimmedKeyword)
 			.or()
-			.like(Article::getSourceName, trimmedKeyword)
-			.or()
-			.apply("EXISTS (SELECT 1 FROM news_article_content content WHERE content.article_id = news_article.id AND content.content_text LIKE {0})", contentKeyword));
+			.like(Article::getSourceName, trimmedKeyword));
+	}
+
+	@Override
+	public PageResult<SubmissionVO> pageMySubmissions(Long userId, Long pageNum, Long pageSize) {
+		Page<Article> page = new Page<>(pageNum, pageSize);
+		Page<Article> result = articleMapper.selectPage(page, new LambdaQueryWrapper<Article>()
+			.eq(Article::getAuthorUserId, userId)
+			.eq(Article::getSourceName, SUBMISSION_SOURCE)
+			.orderByDesc(Article::getUpdatedAt));
+		Map<Long, String> tagMap = buildArticleTagMap(result.getRecords().stream().map(Article::getId).toList());
+		List<SubmissionVO> records = result.getRecords().stream()
+			.map(article -> SubmissionVO.builder()
+				.id(article.getId())
+				.categoryId(article.getCategoryId())
+				.title(article.getTitle())
+				.summary(article.getSummary())
+				.tags(tagMap.getOrDefault(article.getId(), article.getTags()))
+				.status(article.getStatus())
+				.createdAt(article.getCreatedAt())
+				.updatedAt(article.getUpdatedAt())
+				.build())
+			.toList();
+		return new PageResult<>(result.getTotal(), result.getCurrent(), result.getSize(), records);
+	}
+
+	@Override
+	@Transactional
+	public void createSubmission(Long userId, SubmissionAddDTO submissionAddDTO) {
+		User user = userMapper.selectById(userId);
+		if (user == null) {
+			throw new BusinessException(ResultCode.NOT_FOUND, "user not found");
+		}
+		Article article = new Article();
+		article.setAuthorUserId(userId);
+		article.setAuthorName(user.getNickname() != null ? user.getNickname() : user.getUsername());
+		article.setTitle(submissionAddDTO.getTitle());
+		article.setSummary(submissionAddDTO.getSummary());
+		article.setTags(submissionAddDTO.getTags());
+		article.setSourceName(SUBMISSION_SOURCE);
+		article.setCoverUrl(submissionAddDTO.getCoverUrl());
+		article.setCategoryId(submissionAddDTO.getCategoryId());
+		article.setStatus(STATUS_PENDING);
+		article.setViewCount(0L);
+		article.setCommentCount(0L);
+		article.setLikeCount(0L);
+		article.setFavoriteCount(0L);
+		article.setShareCount(0L);
+		article.setIsTop(0);
+		article.setIsHot(0);
+		articleMapper.insert(article);
+		insertArticleContent(article.getId(), submissionAddDTO.getContentText());
+		if (StringUtils.hasText(submissionAddDTO.getTags())) {
+			List<String> tagNames = java.util.Arrays.stream(submissionAddDTO.getTags().split("[,，]+"))
+				.map(String::trim)
+				.filter(StringUtils::hasText)
+				.toList();
+			List<Long> tagIds = resolveTagIds(tagNames);
+			for (Long tagId : tagIds) {
+				ArticleTagRel rel = new ArticleTagRel();
+				rel.setArticleId(article.getId());
+				rel.setTagId(tagId);
+				articleTagRelMapper.insert(rel);
+			}
+		}
+	}
+
+	@Override
+	@Transactional
+	public void updateMySubmission(Long userId, Long submissionId, SubmissionUpdateDTO submissionUpdateDTO) {
+		Article article = requireArticle(submissionId);
+		if (!article.getAuthorUserId().equals(userId)) {
+			throw new BusinessException(ResultCode.FORBIDDEN, "cannot update other user's submission");
+		}
+		if (article.getStatus() != null && !article.getStatus().equals(STATUS_PENDING)) {
+			throw new BusinessException(ResultCode.FORBIDDEN, "can only update pending submissions");
+		}
+		article.setTitle(submissionUpdateDTO.getTitle());
+		article.setSummary(submissionUpdateDTO.getSummary());
+		article.setTags(submissionUpdateDTO.getTags());
+		article.setCategoryId(submissionUpdateDTO.getCategoryId());
+		article.setCoverUrl(submissionUpdateDTO.getCoverUrl());
+		articleMapper.updateById(article);
+		updateArticleContent(article.getId(), submissionUpdateDTO.getContentText());
+		articleTagRelMapper.delete(new LambdaQueryWrapper<ArticleTagRel>().eq(ArticleTagRel::getArticleId, article.getId()));
+		if (StringUtils.hasText(submissionUpdateDTO.getTags())) {
+			List<String> tagNames = java.util.Arrays.stream(submissionUpdateDTO.getTags().split("[,，]+"))
+				.map(String::trim)
+				.filter(StringUtils::hasText)
+				.toList();
+			List<Long> tagIds = resolveTagIds(tagNames);
+			for (Long tagId : tagIds) {
+				ArticleTagRel rel = new ArticleTagRel();
+				rel.setArticleId(article.getId());
+				rel.setTagId(tagId);
+				articleTagRelMapper.insert(rel);
+			}
+		}
+	}
+
+	@Override
+	@Transactional
+	public void deleteMySubmission(Long userId, Long submissionId) {
+		Article article = requireArticle(submissionId);
+		if (!article.getAuthorUserId().equals(userId)) {
+			throw new BusinessException(ResultCode.FORBIDDEN, "cannot delete other user's submission");
+		}
+		article.setDeleted(1);
+		articleMapper.updateById(article);
 	}
 
 	private void applyTagFilter(LambdaQueryWrapper<Article> wrapper, String rawTags) {
@@ -608,7 +950,7 @@ public class ArticleServiceImpl implements ArticleService {
 				if (index > 0) {
 					query.or();
 				}
-				query.like(Article::getTags, tag);
+				query.apply("EXISTS (SELECT 1 FROM article_tag_rel atr JOIN article_tags t ON t.id = atr.tag_id AND t.deleted = 0 WHERE atr.article_id = articles.id AND t.name = {0})", tag);
 			}
 		});
 	}
@@ -632,6 +974,66 @@ public class ArticleServiceImpl implements ArticleService {
 			if (current != null && current < HOT_SCORE_HOT_FLAG_BOOST) {
 				syncRedisMetrics(article);
 			}
+		}
+	}
+
+	private void sendMetricEvent(Long articleId,
+			Long userId,
+			long viewDelta,
+			long favoriteDelta,
+			long likeDelta,
+			long shareDelta) {
+		ArticleMetricMessageDTO event = new ArticleMetricMessageDTO();
+		event.setArticleId(articleId);
+		event.setUserId(userId);
+		event.setViewDelta(viewDelta);
+		event.setFavoriteDelta(favoriteDelta);
+		event.setLikeDelta(likeDelta);
+		event.setShareDelta(shareDelta);
+		event.setCreatedTime(LocalDateTime.now());
+		mqProducer.sendArticleMetric(event);
+	}
+
+	private String toMediaJson(List<MediaItemDTO> mediaItems) {
+		if (mediaItems == null || mediaItems.isEmpty()) {
+			return null;
+		}
+		if (mediaItems.size() > 9) {
+			throw new BusinessException(ResultCode.BAD_REQUEST, "article media count cannot exceed 9");
+		}
+		List<MediaItemVO> normalized = mediaItems.stream().map(item -> {
+			if (item == null || !StringUtils.hasText(item.getType()) || !StringUtils.hasText(item.getUrl())) {
+				throw new BusinessException(ResultCode.BAD_REQUEST, "article media item is invalid");
+			}
+			String type = item.getType().trim().toLowerCase();
+			if (!"image".equals(type) && !"video".equals(type)) {
+				throw new BusinessException(ResultCode.BAD_REQUEST, "article media type must be image or video");
+			}
+			return MediaItemVO.builder().type(type).url(item.getUrl().trim()).build();
+		}).toList();
+		try {
+			return objectMapper.writeValueAsString(normalized);
+		} catch (IOException exception) {
+			throw new BusinessException(ResultCode.SERVER_ERROR, "article media serialization failed");
+		}
+	}
+
+	private void insertArticleContent(Long articleId, String contentText) {
+		ArticleContent articleContent = new ArticleContent();
+		articleContent.setArticleId(articleId);
+		articleContent.setContentText(contentText);
+		articleContentMapper.insert(articleContent);
+	}
+
+	private void updateArticleContent(Long articleId, String contentText) {
+		ArticleContent existing = articleContentMapper.selectOne(new LambdaQueryWrapper<ArticleContent>()
+			.eq(ArticleContent::getArticleId, articleId)
+			.last("limit 1"));
+		if (existing != null) {
+			existing.setContentText(contentText);
+			articleContentMapper.updateById(existing);
+		} else {
+			insertArticleContent(articleId, contentText);
 		}
 	}
 

@@ -24,6 +24,13 @@
         <text class="quick-number">{{submissionsTotal}}</text>
         <text class="quick-label">我的投稿</text>
       </view>
+      <view class="quick-item quick-item-notify" bindtap="goNotifications">
+        <view class="quick-notify-head">
+          <text class="quick-number">{{unreadNotifyCount}}</text>
+          <view wx:if="{{unreadNotifyCount > 0}}" class="quick-red-dot"></view>
+        </view>
+        <text class="quick-label">消息盒子</text>
+      </view>
     </view>
   </view>
 

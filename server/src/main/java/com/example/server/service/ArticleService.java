@@ -4,8 +4,11 @@ import com.example.server.common.PageResult;
 import com.example.server.dto.ArticleAddDTO;
 import com.example.server.dto.ArticleQueryDTO;
 import com.example.server.dto.ArticleUpdateDTO;
+import com.example.server.dto.SubmissionAddDTO;
+import com.example.server.dto.SubmissionUpdateDTO;
 import com.example.server.vo.ArticleDetailVO;
 import com.example.server.vo.ArticleListVO;
+import com.example.server.vo.SubmissionVO;
 
 public interface ArticleService {
 
@@ -48,4 +51,12 @@ public interface ArticleService {
 	void top(Long id);
 
 	void untop(Long id);
+
+	void createSubmission(Long userId, SubmissionAddDTO submissionAddDTO);
+
+	void updateMySubmission(Long userId, Long submissionId, SubmissionUpdateDTO submissionUpdateDTO);
+
+	void deleteMySubmission(Long userId, Long submissionId);
+
+	PageResult<SubmissionVO> pageMySubmissions(Long userId, Long pageNum, Long pageSize);
 }
